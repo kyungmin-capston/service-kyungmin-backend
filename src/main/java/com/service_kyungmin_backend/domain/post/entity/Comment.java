@@ -21,7 +21,7 @@ import lombok.NoArgsConstructor;
 
 @Getter
 @Entity
-@Table(name = "\"comment\"")
+@Table(name = "\"comment\"")//comment가 PostgreSQL에서 예약어/충돌 가능성이 있음
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Comment {
 
