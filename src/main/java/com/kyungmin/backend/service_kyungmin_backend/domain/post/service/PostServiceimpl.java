@@ -1,4 +1,4 @@
-﻿package com.kyungmin.backend.service_kyungmin_backend.domain.post.service;
+package com.kyungmin.backend.service_kyungmin_backend.domain.post.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;

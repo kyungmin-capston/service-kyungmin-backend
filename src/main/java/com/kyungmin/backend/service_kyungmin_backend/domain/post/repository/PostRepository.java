@@ -1,4 +1,4 @@
-﻿package com.kyungmin.backend.service_kyungmin_backend.domain.post.repository;
+package com.kyungmin.backend.service_kyungmin_backend.domain.post.repository;
 
 import java.util.Optional;
 import org.springframework.data.domain.Page;
