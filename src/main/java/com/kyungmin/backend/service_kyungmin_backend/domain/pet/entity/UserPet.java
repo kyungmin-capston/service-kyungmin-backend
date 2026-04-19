@@ -1,0 +1,72 @@
+package com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity;
+
+import java.time.LocalDateTime;
+
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@Entity
+@Table(name = "user_pet")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class UserPet {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Integer id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @Column(name = "pet_name", length = 10, nullable = false)
+    private String petName;
+
+    @Column(name = "pet_birth")
+    private LocalDateTime petBirth;
+
+    @Column(name = "pet_weight")
+    private Integer petWeight;
+
+    @Column(name = "pet_image", columnDefinition = "text")
+    private String petImage;
+
+    @Column(name = "pet_allergy", columnDefinition = "text")
+    private String petAllergy;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+}
+
