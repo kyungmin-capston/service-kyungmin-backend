@@ -16,14 +16,14 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
+import lombok.Setter;
+@Setter
 @Getter
 @Entity
 @Table(name = "post")
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor
 public class Post {
 
     @Id
@@ -73,6 +73,14 @@ public class Post {
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+    }
+    // 게시글 조회수 증가 메서드
+    public void increaseViewCount() {
+        this.viewCount++;
+    }
+    // 게시글 삭제 메서드 (soft delete)
+    public void onDelete() {
+        this.deletedAt = LocalDateTime.now();
     }
 }
 
