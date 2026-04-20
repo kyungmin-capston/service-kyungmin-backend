@@ -22,26 +22,19 @@ public class PostRepositoryImpl implements PostCustomRepository {
     }
 
     @Override
-    public Page<Post> searchByKeyword(String keyword, Pageable pageable) {
-        return searchPosts(pageable, post.deletedAt.isNull(), keywordContains(keyword));
-    }
-
-    @Override
-    public Page<Post> searchByCommunity(Integer communityId, String keyword, Pageable pageable) {
+    public Page<Post> findPosts(
+            Integer communityId,
+            Integer categoryId,
+            Integer userId,
+            String searchValue,
+            Pageable pageable) {
         return searchPosts(
                 pageable,
                 post.deletedAt.isNull(),
-                post.community.id.eq(communityId),
-                keywordContains(keyword));
-    }
-
-    @Override
-    public Page<Post> searchByCategory(Integer categoryId, String keyword, Pageable pageable) {
-        return searchPosts(
-                pageable,
-                post.deletedAt.isNull(),
-                post.category.id.eq(categoryId),
-                keywordContains(keyword));
+                communityIdEq(communityId),
+                categoryIdEq(categoryId),
+                userIdEq(userId),
+                keywordContains(searchValue));
     }
 
     private Page<Post> searchPosts(Pageable pageable, BooleanExpression... conditions) {
@@ -68,5 +61,26 @@ public class PostRepositoryImpl implements PostCustomRepository {
 
         return post.title.containsIgnoreCase(keyword)
                 .or(post.content.containsIgnoreCase(keyword));
+    }
+
+    private BooleanExpression communityIdEq(Integer communityId) {
+        if (communityId == null) {
+            return null;
+        }
+        return post.community.id.eq(communityId);
+    }
+
+    private BooleanExpression categoryIdEq(Integer categoryId) {
+        if (categoryId == null) {
+            return null;
+        }
+        return post.category.id.eq(categoryId);
+    }
+
+    private BooleanExpression userIdEq(Integer userId) {
+        if (userId == null) {
+            return null;
+        }
+        return post.user.id.eq(userId);
     }
 }

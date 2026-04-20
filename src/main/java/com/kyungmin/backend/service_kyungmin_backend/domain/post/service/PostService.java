@@ -1,12 +1,15 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.service;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostSearchCriteriaDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostSearchResultDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostUpdateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Post;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostMapper;
@@ -48,22 +51,24 @@ public class PostService {
         return postMapper.toResponse(post);
     }
 
-    // 커뮤니티 게시글 조회
-    public Page<PostDTO> getPostsByCommunityId(int communityId, Pageable pageable) {
-        Page<Post> postsPage = postRepository.findByCommunity_IdAndDeletedAtIsNull(communityId, pageable);
-        return postsPage.map(postMapper::toResponse);
-    }
+    // 게시글 전체조회(조건 검색 포함)
+    public PostSearchResultDTO getPosts(PostSearchCriteriaDTO criteria) {
+        int limit = normalizeLimit(criteria.getLimit());
+        int offset = normalizeOffset(criteria.getOffset());
+        Pageable pageable = PageRequest.of(offset / limit, limit);
 
-    // 카테고리별 게시글 조회
-    public Page<PostDTO> getPostsByCategoryId(int categoryId, Pageable pageable) {
-        Page<Post> postsPage = postRepository.findByCategory_IdAndDeletedAtIsNull(categoryId, pageable);
-        return postsPage.map(postMapper::toResponse);
-    }
+        Page<Post> postsPage = postRepository.findPosts(
+                criteria.getCommunityId(),
+                criteria.getCategoryId(),
+                criteria.getUserId(),
+                criteria.getSearchValue(),
+                pageable);
 
-    // 유저별 게시글 조회
-    public Page<PostDTO> getPostsByUserId(int userId, Pageable pageable) {
-        Page<Post> postsPage = postRepository.findByUser_IdAndDeletedAtIsNull(userId, pageable);
-        return postsPage.map(postMapper::toResponse);
+        return new PostSearchResultDTO(
+                postsPage.map(postMapper::toResponse).getContent(),
+                postsPage.getTotalElements(),
+                limit,
+                offset);
     }
 
     // 게시글 수정
@@ -88,26 +93,17 @@ public class PostService {
         post.onDelete();
     }
 
-    // 게시글 검색
-    public Page<PostDTO> searchPosts(
-            Integer communityId,
-            Integer categoryId,
-            String keyword,
-            Pageable pageable) {
-        // categoryId가 있으면 카테고리 범위 검색을 우선 적용
-        if (categoryId != null) {
-            Page<Post> postsPage = postRepository.searchByCategory(categoryId, keyword, pageable);
-            return postsPage.map(postMapper::toResponse);
+    private int normalizeLimit(Integer limit) {
+        if (limit == null || limit <= 0) {
+            return 10;
         }
+        return limit;
+    }
 
-        // communityId가 있으면 커뮤니티 범위 검색을 적용
-        if (communityId != null) {
-            Page<Post> postsPage = postRepository.searchByCommunity(communityId, keyword, pageable);
-            return postsPage.map(postMapper::toResponse);
+    private int normalizeOffset(Integer offset) {
+        if (offset == null || offset < 0) {
+            return 0;
         }
-
-        // 둘 다 없으면 전체 게시글 대상 검색
-        Page<Post> postsPage = postRepository.searchByKeyword(keyword, pageable);
-        return postsPage.map(postMapper::toResponse);
+        return offset;
     }
 }
