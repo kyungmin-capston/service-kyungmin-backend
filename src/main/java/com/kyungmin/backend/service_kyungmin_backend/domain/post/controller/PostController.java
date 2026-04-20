@@ -1,11 +1,14 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.controller;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostCreateDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostUpdateDTO;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.bind.annotation.*;
 
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostDto;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.service.PostService;
 
 @RestController
@@ -17,13 +20,13 @@ public class PostController {
 
     // 게시글 생성
     @PostMapping
-    public PostDto.Response createPost(@RequestBody PostDto.Request request) {
-        return postService.createPost(request);
+    public PostDTO createPost(@RequestBody PostCreateDTO createDTO) {
+        return postService.createPost(createDTO);
     }
 
     // 단일 게시글 조회
     @GetMapping("/{id}")
-    public PostDto.Response getPost(
+    public PostDTO getPost(
             @PathVariable("id") Integer id) {
         return postService.getPostById(id);
     }
@@ -33,7 +36,7 @@ public class PostController {
     // api/posts/community/1?page=0&size=10&sort=createdAt,desc 최신순
     // api/posts/community/1?page=0&size=10&sort=viewCount,desc 조회수순
     @GetMapping("/community/{communityId}")
-    public Page<PostDto.Response> getPostsByCommunity(
+    public Page<PostDTO> getPostsByCommunity(
             @PathVariable("communityId") Integer communityId,
             Pageable pageable) {
         return postService.getPostsByCommunityId(communityId, pageable);
@@ -44,15 +47,15 @@ public class PostController {
     // api/posts/category/1?page=0&size=10&sort=createdAt,desc 최신순
     // api/posts/category/1?page=0&size=10&sort=viewCount,desc 조회수순
     @GetMapping("/category/{categoryId}")
-    public Page<PostDto.Response> getPostsByCategory(
+    public Page<PostDTO> getPostsByCategory(
             @PathVariable("categoryId") Integer categoryId,
-            Pageable pageable) {
+            Pageable pageable, HttpServletResponse httpServletResponse) {
         return postService.getPostsByCategoryId(categoryId, pageable);
     }
 
     // 유저별 게시글 조회
     @GetMapping("/user/{userId}")
-    public Page<PostDto.Response> getPostsByUser(
+    public Page<PostDTO> getPostsByUser(
             @PathVariable("userId") Integer userId,
             Pageable pageable) {
         return postService.getPostsByUserId(userId, pageable);
@@ -60,9 +63,9 @@ public class PostController {
 
     // 게시글 수정
     @PutMapping("/{id}")
-    public PostDto.Response updatePost(
+    public PostDTO updatePost(
             @PathVariable("id") Integer id,
-            @RequestBody PostDto.Request request) {
+            @RequestBody PostUpdateDTO request) {
         return postService.updatePost(id, request);
     }
 
@@ -78,7 +81,7 @@ public class PostController {
     // /api/posts/search?communityId=1&keyword=test&page=0&size=10 커뮤니티 내 검색
     // /api/posts/search?categoryId=1&keyword=test&page=0&size=10 카테고리 내 검색
     @GetMapping("/search")
-    public Page<PostDto.Response> searchPosts(
+    public Page<PostDTO> searchPosts(
             @RequestParam(name = "communityId", required = false) Integer communityId,
             @RequestParam(name = "categoryId", required = false) Integer categoryId,
             @RequestParam(name = "keyword") String keyword,
