@@ -36,13 +36,15 @@ public class PostServiceimpl implements PostService {
         return postMapper.toResponse(savedPost);
     }
 
-    // 게시글 ?�건 조회, 권한 체크
+    // 게시글 단건 조회, 권한 체크
     @Override
-    public PostDto.Response getPostById(Integer id, Integer userId) {
-        Post post = postRepository.findByIdAndUser_IdAndDeletedAtIsNull(id, userId)
+    public PostDto.Response getPostById(Integer id) {
+        Post post = postRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new RuntimeException("게시글??찾을 ???�습?�다."));
+        post.increaseViewCount();
         return postMapper.toResponse(post);
-    } // 커�??�티�?게시글 조회
+    }
+    // 커뮤니티 게시글 조회
 
     @Override
     public Page<PostDto.Response> getPostsByCommunityId(Integer communityId, Pageable pageable) {
@@ -50,23 +52,25 @@ public class PostServiceimpl implements PostService {
         return postsPage.map(postMapper::toResponse);
     }
 
-    // 카테고리�?게시글 조회
+    // 카테고리별 게시글 조회
     @Override
     public Page<PostDto.Response> getPostsByCategoryId(Integer categoryId, Pageable pageable) {
         Page<Post> postsPage = postRepository.findByCategory_IdAndDeletedAtIsNull(categoryId, pageable);
         return postsPage.map(postMapper::toResponse);
-    } // ?��?�?게시글 조회
+    }
+    // 유저별 게시글 조회
 
     @Override
     public Page<PostDto.Response> getPostsByUserId(Integer userId, Pageable pageable) {
         Page<Post> postsPage = postRepository.findByUser_IdAndDeletedAtIsNull(userId, pageable);
         return postsPage.map(postMapper::toResponse);
-    } // 게시글 ?�정, 권한 체크
+    }
+    // 게시글 수정, 권한 체크
 
     @Override
-    public PostDto.Response updatePost(Integer id, Integer userId, PostDto.Request request) {
-        Post post = postRepository.findByIdAndUser_IdAndDeletedAtIsNull(id, userId)
-                .orElseThrow(() -> new RuntimeException("게시글??찾을 ???�습?�다."));
+    public PostDto.Response updatePost(Integer id, PostDto.Request request) {
+        Post post = postRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new RuntimeException("게시글??찾을 ???습?다."));
         post.setCategory(entityManager.getReference(Category.class, request.getCategoryId()));
 
         post.setCommunity(entityManager.getReference(Community.class, request.getCommunityId()));
@@ -74,16 +78,39 @@ public class PostServiceimpl implements PostService {
         post.setTitle(request.getTitle());
         post.setContent(request.getContent());
         post.setImage(request.getImage());
+        post.onUpdate(); // updatedAt 업데이트
         Post updatedPost = postRepository.save(post);
         return postMapper.toResponse(updatedPost);
-    } // 게시글 ??��, 권한 체크
+    }
+    // 게시글 삭제, 권한 체크
 
     @Override
 
-    public void deletePost(Integer id, Integer userId) {
-        Post post = postRepository.findByIdAndUser_IdAndDeletedAtIsNull(id, userId)
-                .orElseThrow(() -> new RuntimeException("게시글??찾을 ???�습?�다."));
+    public void deletePost(Integer id) {
+        Post post = postRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new RuntimeException("게시글??찾을 ???습?다."));
 
-        post.onDelete(); // deletedAt ?�드 ?�데?�트
+        post.onDelete(); // deletedAt
     }
+    //게시글 검색
+    @Override
+    public Page<PostDto.Response> searchPosts(
+            Integer communityId,
+            Integer categoryId,
+            String keyword,
+            Pageable pageable) {
+        if (categoryId != null) {
+            Page<Post> postsPage = postRepository.searchByCategory(categoryId, keyword, pageable);
+            return postsPage.map(postMapper::toResponse);
+        }
+
+        if (communityId != null) {
+            Page<Post> postsPage = postRepository.searchByCommunity(communityId, keyword, pageable);
+            return postsPage.map(postMapper::toResponse);
+        }
+
+        Page<Post> postsPage = postRepository.searchByKeyword(keyword, pageable);
+        return postsPage.map(postMapper::toResponse);
+    }
+
 }

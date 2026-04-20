@@ -69,9 +69,8 @@ public class Post {
             this.createdAt = LocalDateTime.now();
         }
     }
-
-    @PreUpdate
-    protected void onUpdate() {
+    //게시글 수정 시 updatedAt 필드 업데이트
+    public void onUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
     // 게시글 조회수 증가 메서드
