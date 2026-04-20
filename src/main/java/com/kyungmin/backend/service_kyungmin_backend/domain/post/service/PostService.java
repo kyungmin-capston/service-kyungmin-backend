@@ -66,9 +66,8 @@ public class PostService {
 
         return new PostSearchResultDTO(
                 postsPage.map(postMapper::toResponse).getContent(),
-                postsPage.getTotalElements(),
-                limit,
-                offset);
+                postsPage.getTotalElements()
+                );
     }
 
     // 게시글 수정

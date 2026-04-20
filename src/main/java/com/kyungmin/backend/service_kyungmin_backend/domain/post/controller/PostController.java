@@ -5,6 +5,9 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostSearchCriteriaDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostSearchResultDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostUpdateDTO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,12 +16,14 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.post.service.PostSer
 @RestController
 @RequestMapping("/api/posts")
 @RequiredArgsConstructor
+@Tag(name = "Post", description = "게시글 API")
 public class PostController {
 
     private final PostService postService;
 
     // 게시글 생성
     @PostMapping
+    @Operation(summary = "게시글 생성", description = "새 게시글을 생성합니다.")
     public PostDTO createPost(@RequestBody PostCreateDTO createDTO) {
         return postService.createPost(createDTO);
     }
@@ -26,12 +31,21 @@ public class PostController {
     // 게시글 전체조회(검색 조건 포함)
     // 기본값: limit=10, offset=0
     @GetMapping
+    @Operation(
+            summary = "게시글 목록 조회",
+            description = "조건(communityId, categoryId, userId, searchValue)으로 게시글을 조회합니다. 기본값은 limit=10, offset=0 입니다.")
     public PostSearchResultDTO getPosts(
+            @Parameter(description = "커뮤니티 ID", example = "1")
             @RequestParam(name = "communityId", required = false) Integer communityId,
+            @Parameter(description = "카테고리 ID", example = "2")
             @RequestParam(name = "categoryId", required = false) Integer categoryId,
+            @Parameter(description = "작성자 사용자 ID", example = "3")
             @RequestParam(name = "userId", required = false) Integer userId,
+            @Parameter(description = "검색어(제목/내용 LIKE 검색)", example = "강아지")
             @RequestParam(name = "searchValue", required = false) String searchValue,
+            @Parameter(description = "조회 개수", example = "10")
             @RequestParam(name = "limit", defaultValue = "10") Integer limit,
+            @Parameter(description = "조회 시작 위치", example = "0")
             @RequestParam(name = "offset", defaultValue = "0") Integer offset) {
         PostSearchCriteriaDTO criteria = new PostSearchCriteriaDTO();
         criteria.setCommunityId(communityId);
@@ -45,7 +59,9 @@ public class PostController {
 
     // 단일 게시글 조회
     @GetMapping("/{id}")
+    @Operation(summary = "게시글 단건 조회", description = "게시글 ID로 단건 조회합니다.")
     public PostDTO getPost(
+            @Parameter(description = "게시글 ID", example = "1")
             @PathVariable("id") Integer id) {
         return postService.getPostById(id);
     }
@@ -53,7 +69,9 @@ public class PostController {
 
     // 게시글 수정
     @PutMapping("/{id}")
+    @Operation(summary = "게시글 수정", description = "게시글 ID에 해당하는 게시글을 수정합니다.")
     public PostDTO updatePost(
+            @Parameter(description = "게시글 ID", example = "1")
             @PathVariable("id") Integer id,
             @RequestBody PostUpdateDTO request) {
         return postService.updatePost(id, request);
@@ -61,7 +79,9 @@ public class PostController {
 
     // 게시글 삭제
     @DeleteMapping("/{id}")
+    @Operation(summary = "게시글 삭제", description = "게시글 ID에 해당하는 게시글을 soft delete 처리합니다.")
     public void deletePost(
+            @Parameter(description = "게시글 ID", example = "1")
             @PathVariable("id") Integer id) {
         postService.deletePost(id);
     }
