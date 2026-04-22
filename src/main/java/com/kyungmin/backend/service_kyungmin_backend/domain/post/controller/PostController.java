@@ -80,4 +80,13 @@ public class PostController {
         return postService.getComments(id);
     }
 
+    // 댓글 수정
+    @PutMapping("/{id}/{comment_id}/comments")
+    @Operation(summary = "댓글 수정", description = "게시글의 달린 댓글을 수정합니다.")
+    public CommentDTO updateComments(
+            @Parameter(description = "게시글 ID", example = "1") @PathVariable("id") Integer id,
+            @Parameter(description = "댓글 ID", example = "1") @PathVariable("comment_id") Integer commnet_id
+            @RequestBody CommentUpdateDTO updateDTO
+    )
+}
 }
