@@ -1,23 +1,24 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.service;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.*;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.CommentMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostCreateDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostSearchCriteriaDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostSearchResultDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostUpdateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Post;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CategoryRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CommentRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +29,8 @@ public class PostService {
     private final CategoryRepository categoryRepository;
     private final CommunityRepository communityRepository;
     private final UserRepository userRepository;
+    private final CommentRepository commentRepository;
+    private final CommentMapper commentMapper;
 
     // 게시글 생성
     public PostDTO createPost(PostCreateDTO request) {
@@ -104,5 +107,18 @@ public class PostService {
             return 0;
         }
         return offset;
+    }
+
+    /**
+     * 댓글 전체 조회
+     * @param id 게시글 ID
+     * @return List<CommentDTO> 댓글 목록
+     */
+    public List<CommentDTO> getComments(int id) {
+        postRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+        return commentRepository.findByPostIdAndDeletedAtIsNullOrderByCreatedAtAsc(id).stream()
+                .map(commentMapper::toResponse)
+                .collect(Collectors.toList());
     }
 }
