@@ -4,6 +4,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -81,12 +82,33 @@ public class PostController {
     }
 
     // 댓글 수정
-    @PutMapping("/{id}/{comment_id}/comments")
+    @PutMapping("/{id}/{comment_id}/comment")
     @Operation(summary = "댓글 수정", description = "게시글의 달린 댓글을 수정합니다.")
-    public CommentDTO updateComments(
+    public CommentDTO updateComment(
             @Parameter(description = "게시글 ID", example = "1") @PathVariable("id") Integer id,
-            @Parameter(description = "댓글 ID", example = "1") @PathVariable("comment_id") Integer commnet_id
-            @RequestBody CommentUpdateDTO updateDTO
-    )
-}
+            @Parameter(description = "댓글 ID", example = "1") @PathVariable("comment_id") Integer commentId,
+            @Valid @RequestBody CommentUpdateDTO updateDTO
+    ) {
+        return postService.updateComment(id, commentId, updateDTO);
+    }
+
+    // 댓글 작성
+    @PostMapping("/{id}/comments")
+    @Operation(summary = "댓글 작성", description = "게시글에 댓글을 작성합니다.")
+    public CommentDTO createComment(
+            @Parameter(description = "게시글 ID", example = "1") @PathVariable("id") Integer id,
+            @Valid @RequestBody CommentCreateDTO createDTO
+    ) {
+        return postService.createComment(id, createDTO);
+    }
+
+    // 댓글 삭제
+    @DeleteMapping("/{id}/{comment_id}/comment")
+    @Operation(summary = "댓글 삭제", description = "게시글의 댓글을 soft delete 처리합니다.")
+    public void deleteComment(
+            @Parameter(description = "게시글 ID", example = "1") @PathVariable("id") Integer id,
+            @Parameter(description = "댓글 ID", example = "1") @PathVariable("comment_id") Integer commentId
+    ) {
+        postService.deleteComment(id, commentId);
+    }
 }

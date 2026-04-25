@@ -15,14 +15,15 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
+@Setter
 @Entity
 @Table(name = "\"comment\"")//comment가 PostgreSQL에서 예약어/충돌 가능성이 있음
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor
 public class Comment {
 
     @Id
@@ -63,6 +64,15 @@ public class Comment {
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void updateComment(String comment) {
+        this.comment = comment;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void onDelete() {
+        this.deletedAt = LocalDateTime.now();
     }
 }
 
