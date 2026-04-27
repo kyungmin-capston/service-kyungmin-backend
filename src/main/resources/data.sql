@@ -2,23 +2,36 @@
 -- 1. region
 -- ========================
 -- spring.sql.init.mode 가 always 면 매 기동마다 실행됨. UNIQUE 는 인덱스로 멱등하게 보장 (ON CONFLICT 에도 동일하게 사용 가능)
-CREATE UNIQUE INDEX IF NOT EXISTS uq_region ON region (region_name, region_detail_name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_region ON region (region_name);
 
-INSERT INTO region (created_at, deleted_at, region_name, region_detail_name, updated_at)
+INSERT INTO region (created_at, deleted_at, region_name, updated_at)
 VALUES
-    (NOW(), NULL, 'SEOUL', 'GANGNAM', NOW()),
-    (NOW(), NULL, 'SEOUL', 'JONGNO', NOW()),
-    (NOW(), NULL, 'SEOUL', 'MAPO', NOW()),
-    (NOW(), NULL, 'BUSAN', 'HAEUNDAE', NOW()),
-    (NOW(), NULL, 'BUSAN', 'SUYEONG', NOW()),
-    (NOW(), NULL, 'DAEGU', 'SUSEONG', NOW()),
-    (NOW(), NULL, 'INCHEON', 'NAMGU', NOW()),
-    (NOW(), NULL, 'DAEJEON', 'YUSEONG', NOW()),
-    (NOW(), NULL, 'GWANGJU', 'DONGGU', NOW()),
-    (NOW(), NULL, 'ULSAN', 'NAMGU', NOW())
-    ON CONFLICT (region_name, region_detail_name) DO NOTHING;
+    (NOW(), NULL, 'SEOUL', NOW()),
+    (NOW(), NULL, 'SEOUL', NOW()),
+    (NOW(), NULL, 'SEOUL', NOW()),
+    (NOW(), NULL, 'BUSAN', NOW()),
+    (NOW(), NULL, 'BUSAN', NOW()),
+    (NOW(), NULL, 'DAEGU', NOW()),
+    (NOW(), NULL, 'INCHEON', NOW()),
+    (NOW(), NULL, 'DAEJEON', NOW()),
+    (NOW(), NULL, 'GWANGJU', NOW()),
+    (NOW(), NULL, 'ULSAN', NOW())
+    ON CONFLICT (region_name) DO NOTHING;
 
-
+CREATE UNIQUE INDEX IF NOT EXISTS uq_region_detail ON region_detail (region_detail_name, region_id);
+INSERT INTO region_detail (created_at, deleted_at, region_detail_name, updated_at, region_id)
+VALUES
+    (NOW(), NULL, 'GANGNAM', NOW(), 1),
+    (NOW(), NULL, 'JONGNO', NOW(), 1),
+    (NOW(), NULL, 'MAPO', NOW(), 1),
+    (NOW(), NULL, 'HAEUNDAE', NOW(), 4),
+    (NOW(), NULL, 'SUYEONG', NOW(), 4),
+    (NOW(), NULL, 'SUSEONG', NOW(), 4),
+    (NOW(), NULL, 'NAMGU', NOW(), 6),
+    (NOW(), NULL, 'YUSEONG', NOW(), 6),
+    (NOW(), NULL, 'DONGGU', NOW(), 6),
+    (NOW(), NULL, 'NAMGU', NOW(), 7)
+    ON CONFLICT (region_detail_name, region_id) DO NOTHING;
 -- ========================
 -- 2. user
 -- ========================
@@ -61,13 +74,13 @@ INSERT INTO community (
 )
 VALUES
     ('community1', NOW(), NULL, 'intro1', 'short1', NOW(), 1),
-    ('community2', NOW(), NULL, 'intro2', 'short2', NOW(), 2),
-    ('community3', NOW(), NULL, 'intro3', 'short3', NOW(), 3),
-    ('community4', NOW(), NULL, 'intro4', 'short4', NOW(), 4),
-    ('community5', NOW(), NULL, 'intro5', 'short5', NOW(), 5),
-    ('community6', NOW(), NULL, 'intro6', 'short6', NOW(), 6),
-    ('community7', NOW(), NULL, 'intro7', 'short7', NOW(), 7),
-    ('community8', NOW(), NULL, 'intro8', 'short8', NOW(), 8),
+    ('community2', NOW(), NULL, 'intro2', 'short2', NOW(), 1),
+    ('community3', NOW(), NULL, 'intro3', 'short3', NOW(), 1),
+    ('community4', NOW(), NULL, 'intro4', 'short4', NOW(), 1),
+    ('community5', NOW(), NULL, 'intro5', 'short5', NOW(), 4),
+    ('community6', NOW(), NULL, 'intro6', 'short6', NOW(), 4),
+    ('community7', NOW(), NULL, 'intro7', 'short7', NOW(), 4),
+    ('community8', NOW(), NULL, 'intro8', 'short8', NOW(), 6),
     ('community9', NOW(), NULL, 'intro9', 'short9', NOW(), 9),
     ('community10', NOW(), NULL, 'intro10', 'short10', NOW(), 10)
     ON CONFLICT (community_name) DO NOTHING;
@@ -79,16 +92,16 @@ VALUES
 CREATE UNIQUE INDEX IF NOT EXISTS uq_category_name_community ON category (name, community_id);
 
 INSERT INTO category (name, community_id) VALUES
-                                              ('GENERAL', 1),
-                                              ('NOTICE', 1),
-                                              ('FREE', 1),
-                                              ('QNA', 1),
-                                              ('HOT', 1),
-                                              ('INFO', 1),
-                                              ('EVENT', 1),
-                                              ('REVIEW', 1),
-                                              ('CHAT', 1),
-                                              ('ETC', 1)
+                                              ('GENERAL', 11),
+                                              ('NOTICE', 11),
+                                              ('FREE', 11),
+                                              ('QNA', 11),
+                                              ('HOT', 11),
+                                              ('INFO', 11),
+                                              ('EVENT', 11),
+                                              ('REVIEW', 11),
+                                              ('CHAT', 11),
+                                              ('ETC', 11)
     ON CONFLICT (name, community_id) DO NOTHING;
 
 -- ========================
@@ -113,16 +126,16 @@ INSERT INTO post (
     user_id
 )
 VALUES
-    (1, 'content1', NOW(), NULL, NULL, 'title1', NOW(), 0, 1, 1, 1),
-    (2, 'content2', NOW(), NULL, NULL, 'title2', NOW(), 0, 2, 2, 2),
-    (3, 'content3', NOW(), NULL, NULL, 'title3', NOW(), 0, 3, 3, 3),
-    (4, 'content4', NOW(), NULL, NULL, 'title4', NOW(), 0, 4, 4, 4),
-    (5, 'content5', NOW(), NULL, NULL, 'title5', NOW(), 0, 5, 5, 5),
-    (6, 'content6', NOW(), NULL, NULL, 'title6', NOW(), 0, 6, 6, 6),
-    (7, 'content7', NOW(), NULL, NULL, 'title7', NOW(), 0, 7, 7, 7),
-    (8, 'content8', NOW(), NULL, NULL, 'title8', NOW(), 0, 8, 8, 8),
-    (9, 'content9', NOW(), NULL, NULL, 'title9', NOW(), 0, 9, 9, 9),
-    (10, 'content10', NOW(), NULL, NULL, 'title10', NOW(), 0, 10, 10, 10)
+    (1, 'content1', NOW(), NULL, NULL, 'title1', NOW(), 0, 11, 11, 1),
+    (2, 'content2', NOW(), NULL, NULL, 'title2', NOW(), 0, 12, 12, 2),
+    (3, 'content3', NOW(), NULL, NULL, 'title3', NOW(), 0, 13, 13, 3),
+    (4, 'content4', NOW(), NULL, NULL, 'title4', NOW(), 0, 14, 14, 4),
+    (5, 'content5', NOW(), NULL, NULL, 'title5', NOW(), 0, 15, 15, 5),
+    (6, 'content6', NOW(), NULL, NULL, 'title6', NOW(), 0, 16, 16, 6),
+    (7, 'content7', NOW(), NULL, NULL, 'title7', NOW(), 0, 17, 17, 7),
+    (8, 'content8', NOW(), NULL, NULL, 'title8', NOW(), 0, 18, 18, 8),
+    (9, 'content9', NOW(), NULL, NULL, 'title9', NOW(), 0, 19, 19, 9),
+    (10, 'content10', NOW(), NULL, NULL, 'title10', NOW(), 0, 20, 20, 10)
     ON CONFLICT (id) DO NOTHING;
 
 SELECT setval(pg_get_serial_sequence('post', 'id'), (SELECT COALESCE(MAX(id), 1) FROM post));

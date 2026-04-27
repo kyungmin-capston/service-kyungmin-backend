@@ -16,6 +16,5 @@ public class RegionCreateDTO {
     @Size(max = 20, message = "regionName은 20자 이하여야 합니다.")
     private String regionName;
 
-    @Size(max = 20, message = "regionDetailName은 20자 이하여야 합니다.")
-    private String regionDetailName;
+    
 }
