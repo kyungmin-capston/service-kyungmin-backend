@@ -10,5 +10,6 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Com
 public interface CommunityMapper {
 
     @Mapping(target = "regionId", source = "region.id")
+    @Mapping(target = "regionDetailId", source = "regionDetail.id")
     CommunityDTO toResponse(Community community);
 }

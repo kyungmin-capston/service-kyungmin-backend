@@ -15,17 +15,17 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
+import lombok.Setter;
+@Setter
 @Getter
 @Entity
 @Table(
         name = "community_like",
         uniqueConstraints = @UniqueConstraint(name = "community_like_unique", columnNames = {"community_id", "user_id"})
 )
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor
 public class CommunityLike {
 
     @Id
