@@ -16,7 +16,7 @@ public interface CommunityRepository extends JpaRepository<Community, Integer> {
     Page<Community> findByDeletedAtIsNull(Pageable pageable);
 
     //지역별 커뮤니티 조회
-    Page<Community> findByRegionAndDeletedAtIsNull(Region region);
+    Page<Community> findByRegionAndDeletedAtIsNull(Region region,Pageable pageable);
     //커뮤니티 좋아요 순 조회QueryDSL
 
     //유저별 커뮤니티 조회(내가 가입한 커뮤니티)QueryDSL
