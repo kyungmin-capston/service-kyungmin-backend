@@ -1,23 +1,29 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.region.entity;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+@Setter
 @Getter
 @Entity
 @Table(name = "region")
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor
+
 public class Region {
 
     @Id
@@ -26,9 +32,6 @@ public class Region {
 
     @Column(name = "region_name", length = 20, nullable = false)
     private String regionName;
-
-    @Column(name = "region_detail_name", length = 20)
-    private String regionDetailName;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -50,5 +53,7 @@ public class Region {
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
-}
 
+    @OneToMany(mappedBy = "region", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<RegionDetail> regionDetails = new ArrayList<>();
+}
