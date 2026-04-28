@@ -2,6 +2,7 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.post.service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.*;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.CommentMapper;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostReactionMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -10,10 +11,13 @@ import org.springframework.stereotype.Service;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Comment;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Post;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.PostReaction;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CategoryRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CommentRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostReactionRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +36,8 @@ public class PostService {
     private final UserRepository userRepository;
     private final CommentRepository commentRepository;
     private final CommentMapper commentMapper;
+    private final PostReactionRepository postReactionRepository;
+    private final PostReactionMapper postReactionMapper;
 
     // 게시글 생성
     public PostDTO createPost(PostCreateDTO request) {
@@ -181,5 +187,21 @@ public class PostService {
                 .orElseThrow(() -> new RuntimeException("댓글을 찾을 수 없습니다."));
 
         comment.onDelete();
+    }
+
+    public PostReactionDTO upsertPostReaction(int postId, PostReactionUpsertDTO request) {
+        Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
+                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+        User user = userRepository.getReferenceById(request.getUserId());
+
+        PostReaction reaction = postReactionRepository
+                .findByPostIdAndUserId(postId, request.getUserId())
+                .orElseGet(PostReaction::new);
+        reaction.setPost(post);
+        reaction.setUser(user);
+        reaction.setType(request.getType());
+
+        PostReaction saved = postReactionRepository.save(reaction);
+        return postReactionMapper.toResponse(saved);
     }
 }

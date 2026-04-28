@@ -111,4 +111,14 @@ public class PostController {
     ) {
         postService.deleteComment(id, commentId);
     }
+
+    // 게시글 좋아요/싫어요 저장(유저-게시글 당 1개 반응 upsert)
+    @PostMapping("/{id}/reactions")
+    @Operation(summary = "게시글 반응 저장", description = "게시글에 LIKE/DISLIKE 반응을 저장합니다. (유저-게시글 당 1개 반응 upsert)")
+    public PostReactionDTO upsertReaction(
+            @Parameter(description = "게시글 ID", example = "1") @PathVariable("id") Integer id,
+            @Valid @RequestBody PostReactionUpsertDTO request
+    ) {
+        return postService.upsertPostReaction(id, request);
+    }
 }
