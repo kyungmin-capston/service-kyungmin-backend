@@ -18,3 +18,8 @@ spring:
     init:
       mode: always
       platform: postgresql
+
+springdoc:
+  swagger-ui:
+    operations-sorter: method
+    tags-sorter: alpha
