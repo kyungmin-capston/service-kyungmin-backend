@@ -1,23 +1,29 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.service;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.*;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.CommentMapper;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostReactionMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostCreateDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostSearchCriteriaDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostSearchResultDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.PostUpdateDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Comment;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Post;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.PostReaction;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CategoryRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CommentRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostReactionRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +34,10 @@ public class PostService {
     private final CategoryRepository categoryRepository;
     private final CommunityRepository communityRepository;
     private final UserRepository userRepository;
+    private final CommentRepository commentRepository;
+    private final CommentMapper commentMapper;
+    private final PostReactionRepository postReactionRepository;
+    private final PostReactionMapper postReactionMapper;
 
     // 게시글 생성
     public PostDTO createPost(PostCreateDTO request) {
@@ -104,5 +114,94 @@ public class PostService {
             return 0;
         }
         return offset;
+    }
+
+    /**
+     * 댓글 전체 조회
+     * @param id 게시글 ID
+     * @return List<CommentDTO> 댓글 목록
+     */
+    public List<CommentDTO> getComments(int id) {
+        postRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+        return commentRepository.findByPostIdAndDeletedAtIsNullOrderByCreatedAtAsc(id).stream()
+                .map(commentMapper::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 댓글 수정
+     * @param postId 게시글 ID
+     * @param commentId 댓글 ID
+     * @param request 수정 요청 DTO
+     * @return CommentDTO 수정된 댓글
+     */
+    public CommentDTO updateComment(int postId, int commentId, CommentUpdateDTO request) {
+        postRepository.findByIdAndDeletedAtIsNull(postId)
+                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+
+        Comment comment = commentRepository.findByIdAndPostIdAndDeletedAtIsNull(commentId, postId)
+                .orElseThrow(() -> new RuntimeException("댓글을 찾을 수 없습니다."));
+
+        comment.updateComment(request.getComment());
+        Comment updatedComment = commentRepository.save(comment);
+        return commentMapper.toResponse(updatedComment);
+    }
+
+    /**
+     * 댓글 작성
+     * @param postId 게시글 ID
+     * @param request 댓글 작성 요청 DTO
+     * @return CommentDTO 생성된 댓글
+     */
+    public CommentDTO createComment(int postId, CommentCreateDTO request) {
+        Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
+                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+
+        Comment parentComment = null;
+        if (request.getParentCommentId() != null) {
+            parentComment = commentRepository.findByIdAndPostIdAndDeletedAtIsNull(request.getParentCommentId(), postId)
+                    .orElseThrow(() -> new RuntimeException("부모 댓글을 찾을 수 없습니다."));
+        }
+
+        Comment comment = new Comment();
+        comment.setPost(post);
+        comment.setUser(userRepository.getReferenceById(request.getUserId()));
+        comment.setParentComment(parentComment);
+        comment.setComment(request.getComment());
+
+        Comment savedComment = commentRepository.save(comment);
+        return commentMapper.toResponse(savedComment);
+    }
+
+    /**
+     * 댓글 삭제(soft delete)
+     * @param postId 게시글 ID
+     * @param commentId 댓글 ID
+     */
+    public void deleteComment(int postId, int commentId) {
+        postRepository.findByIdAndDeletedAtIsNull(postId)
+                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+
+        Comment comment = commentRepository.findByIdAndPostIdAndDeletedAtIsNull(commentId, postId)
+                .orElseThrow(() -> new RuntimeException("댓글을 찾을 수 없습니다."));
+
+        comment.onDelete();
+    }
+
+    public PostReactionDTO upsertPostReaction(int postId, PostReactionUpsertDTO request) {
+        Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
+                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+        User user = userRepository.getReferenceById(request.getUserId());
+
+        PostReaction reaction = postReactionRepository
+                .findByPostIdAndUserId(postId, request.getUserId())
+                .orElseGet(PostReaction::new);
+        reaction.setPost(post);
+        reaction.setUser(user);
+        reaction.setType(request.getType());
+
+        PostReaction saved = postReactionRepository.save(reaction);
+        return postReactionMapper.toResponse(saved);
     }
 }

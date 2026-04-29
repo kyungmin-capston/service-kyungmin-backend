@@ -12,9 +12,6 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CommentCreateDTO {
-    @NotNull(message = "postId는 필수입니다.")
-    private Integer postId;
-
     @NotNull(message = "userId는 필수입니다.")
     private Integer userId;
 
