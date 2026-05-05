@@ -87,6 +87,13 @@ public class UserService {
         return userMapper.toResponse(user);
     }
 
+    public void deleteUser(int id) {
+        User user = userRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
+
+        user.onDelete();
+    }
+
     private int normalizeLimit(Integer limit) {
         if (limit == null || limit <= 0) {
             return 10;

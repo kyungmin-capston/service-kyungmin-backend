@@ -67,5 +67,9 @@ public class User {
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
+
+    public void onDelete() {
+        this.deletedAt = LocalDateTime.now();
+    }
 }
 

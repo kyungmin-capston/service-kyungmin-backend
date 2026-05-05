@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.user.controller;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -70,6 +71,14 @@ public class UserController {
             @Parameter(description = "유저 ID", example = "1") @PathVariable("id") Integer id
     ) {
         return userService.getUserById(id);
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "회원탈퇴", description = "유저를 soft delete 처리합니다.")
+    public void deleteUser(
+            @Parameter(description = "유저 ID", example = "1") @PathVariable("id") Integer id
+    ) {
+        userService.deleteUser(id);
     }
 }
 
