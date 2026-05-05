@@ -22,6 +22,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional
 public class UserService {
+    private static final String DEFAULT_USER_PERMISSION = "USER";
+
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
@@ -68,7 +70,7 @@ public class UserService {
         user.setUserPassword(encodedPassword);
         user.setUserNickname(request.getUserNickname());
         user.setUserEmail(request.getUserEmail());
-        user.setUserPermission(request.getUserPermission());
+        user.setUserPermission(DEFAULT_USER_PERMISSION);
         user.setRegion(request.getRegion());
         user.setRegionDetail(request.getRegionDetail());
 

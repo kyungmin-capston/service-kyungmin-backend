@@ -23,9 +23,6 @@ public class UserCreateDTO {
 
     private String userEmail;
 
-    @NotBlank(message = "userPermission은 필수입니다.")
-    private String userPermission;
-
     @Size(max = 20, message = "region은 20자 이하여야 합니다.")
     private String region;
 
