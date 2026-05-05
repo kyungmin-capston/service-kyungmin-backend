@@ -11,20 +11,15 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+@Setter
 @Getter
 @Entity
-@Table(
-        name = "\"user\"",
-        uniqueConstraints = {
-                @UniqueConstraint(name = "user_user_name_unique", columnNames = "user_name"),
-                @UniqueConstraint(name = "user_nickname_unique", columnNames = "user_nickname")
-        }
-)
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "\"user\"")
+@NoArgsConstructor
 public class User {
 
     @Id
@@ -71,6 +66,10 @@ public class User {
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void onDelete() {
+        this.deletedAt = LocalDateTime.now();
     }
 }
 
