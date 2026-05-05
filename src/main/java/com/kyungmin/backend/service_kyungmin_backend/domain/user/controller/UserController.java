@@ -2,11 +2,15 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.user.controller;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserLoginDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserSearchCriteriaDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserSearchResultDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.service.UserService;
@@ -14,6 +18,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.user.service.UserSer
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -22,6 +27,18 @@ import lombok.RequiredArgsConstructor;
 @Tag(name = "User", description = "유저 API")
 public class UserController {
     private final UserService userService;
+
+    @PostMapping("/signup")
+    @Operation(summary = "회원가입", description = "비밀번호를 해시(BCrypt)로 저장하여 회원가입합니다.")
+    public UserDTO signUp(@Valid @RequestBody UserCreateDTO request) {
+        return userService.signUp(request);
+    }
+
+    @PostMapping("/login")
+    @Operation(summary = "로그인", description = "평문 비밀번호와 저장된 해시를 비교하여 로그인합니다.")
+    public UserDTO login(@Valid @RequestBody UserLoginDTO request) {
+        return userService.login(request);
+    }
 
     @GetMapping
     @Operation(summary = "유저 목록 조회", description = "조건(userName, userNickname, userEmail, region, regionDetail, searchValue)으로 유저를 조회합니다. 기본값은 limit=10, offset=0 입니다.")

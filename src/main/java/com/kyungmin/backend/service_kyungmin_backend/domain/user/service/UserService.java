@@ -3,9 +3,12 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.user.service;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserLoginDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserSearchCriteriaDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserSearchResultDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
@@ -21,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 public class UserService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public UserSearchResultDTO getUsers(UserSearchCriteriaDTO criteria) {
         int limit = normalizeLimit(criteria.getLimit());
@@ -46,6 +50,40 @@ public class UserService {
     public UserDTO getUserById(int id) {
         User user = userRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
+        return userMapper.toResponse(user);
+    }
+
+    public UserDTO signUp(UserCreateDTO request) {
+        if (userRepository.existsByUserNameAndDeletedAtIsNull(request.getUserName())) {
+            throw new RuntimeException("이미 사용 중인 userName입니다.");
+        }
+
+        if (userRepository.existsByUserNicknameAndDeletedAtIsNull(request.getUserNickname())) {
+            throw new RuntimeException("이미 사용 중인 userNickname입니다.");
+        }
+
+        String encodedPassword = passwordEncoder.encode(request.getUserPassword());
+        User user = new User();
+        user.setUserName(request.getUserName());
+        user.setUserPassword(encodedPassword);
+        user.setUserNickname(request.getUserNickname());
+        user.setUserEmail(request.getUserEmail());
+        user.setUserPermission(request.getUserPermission());
+        user.setRegion(request.getRegion());
+        user.setRegionDetail(request.getRegionDetail());
+
+        User savedUser = userRepository.save(user);
+        return userMapper.toResponse(savedUser);
+    }
+
+    public UserDTO login(UserLoginDTO request) {
+        User user = userRepository.findByUserNameAndDeletedAtIsNull(request.getUserName())
+                .orElseThrow(() -> new RuntimeException("아이디 또는 비밀번호가 올바르지 않습니다."));
+
+        if (!passwordEncoder.matches(request.getUserPassword(), user.getUserPassword())) {
+            throw new RuntimeException("아이디 또는 비밀번호가 올바르지 않습니다.");
+        }
+
         return userMapper.toResponse(user);
     }
 

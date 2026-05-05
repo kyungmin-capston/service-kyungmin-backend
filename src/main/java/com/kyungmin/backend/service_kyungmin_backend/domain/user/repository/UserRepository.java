@@ -8,4 +8,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 
 public interface UserRepository extends JpaRepository<User, Integer>, UserCustomRepository {
     Optional<User> findByIdAndDeletedAtIsNull(Integer id);
+    Optional<User> findByUserNameAndDeletedAtIsNull(String userName);
+    boolean existsByUserNameAndDeletedAtIsNull(String userName);
+    boolean existsByUserNicknameAndDeletedAtIsNull(String userNickname);
 }
