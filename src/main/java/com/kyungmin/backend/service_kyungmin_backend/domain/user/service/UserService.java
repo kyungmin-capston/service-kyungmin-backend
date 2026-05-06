@@ -1,16 +1,12 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.user.service;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserCreateDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserLoginDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserSearchCriteriaDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserSearchResultDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.mapper.UserMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
@@ -94,6 +90,42 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 
         user.onDelete();
+    }
+
+    public UserDTO updateUserInfo(int id, UserUpdateDTO updateDTO) {
+        User user = userRepository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
+
+        if (updateDTO == null) {
+            return userMapper.toResponse(user);
+        }
+
+        if (updateDTO.getUserPassword() != null && !updateDTO.getUserPassword().isBlank()) {
+            user.setUserPassword(passwordEncoder.encode(updateDTO.getUserPassword()));
+        }
+
+        if (updateDTO.getUserNickname() != null) {
+            String nickname = updateDTO.getUserNickname().trim();
+            if (nickname.isEmpty()) {
+                throw new RuntimeException("userNickname은 비울 수 없습니다.");
+            }
+            if (!nickname.equals(user.getUserNickname())
+                    && userRepository.existsByUserNicknameAndDeletedAtIsNullAndIdNot(nickname, id)) {
+                throw new RuntimeException("이미 사용 중인 userNickname입니다.");
+            }
+            user.setUserNickname(nickname);
+        }
+
+        if (updateDTO.getRegion() != null) {
+            user.setRegion(updateDTO.getRegion());
+        }
+
+        if (updateDTO.getRegionDetail() != null) {
+            user.setRegionDetail(updateDTO.getRegionDetail());
+        }
+
+        User saved = userRepository.save(user);
+        return userMapper.toResponse(saved);
     }
 
     private int normalizeLimit(Integer limit) {
