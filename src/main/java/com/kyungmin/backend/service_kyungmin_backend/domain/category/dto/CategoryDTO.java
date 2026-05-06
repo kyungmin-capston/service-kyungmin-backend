@@ -1,4 +1,4 @@
-package com.kyungmin.backend.service_kyungmin_backend.domain.post.dto;
+package com.kyungmin.backend.service_kyungmin_backend.domain.category.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

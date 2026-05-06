@@ -18,7 +18,8 @@ public class CommunityCreateDTO {
 
     @NotNull(message = "regionId는 필수입니다.")
     private Integer regionId;
-
+    
+    private Integer regionDetailId;
     @NotBlank(message = "simpleIntroduce는 필수입니다.")
     @Size(max = 50, message = "simpleIntroduce는 50자 이하여야 합니다.")
     private String simpleIntroduce;

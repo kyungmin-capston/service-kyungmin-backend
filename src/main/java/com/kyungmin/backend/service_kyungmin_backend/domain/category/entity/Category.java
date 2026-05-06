@@ -1,12 +1,14 @@
-package com.kyungmin.backend.service_kyungmin_backend.domain.post.entity;
+package com.kyungmin.backend.service_kyungmin_backend.domain.category.entity;
+
+import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Community;
 
 import jakarta.persistence.*;
-import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
+import lombok.Setter;
+@Setter
 @Getter
 @Entity
 @Table(name = "category")
@@ -23,5 +25,21 @@ public class Category {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "community_id")
     private Community community;
+
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+    private LocalDateTime deletedAt;
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+    }
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+    @PreRemove
+    public void onDelete() {
+        this.deletedAt = LocalDateTime.now();
+    }
 }
 

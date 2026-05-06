@@ -8,12 +8,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.category.repository.CategoryRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Comment;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Post;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.PostReaction;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostMapper;
-import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CategoryRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CommentRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostReactionRepository;
