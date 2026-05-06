@@ -20,7 +20,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Com
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional
 public class CategoryService {
 
     private final CommunityRepository communityRepository;
@@ -41,10 +41,8 @@ public class CategoryService {
     }
 
     // 카테고리 수정
-    public CategoryDTO updateCategory(int id, CategoryUpdateDTO request) {
-        if (categoryRepository.existsByNameAndCommunityId(request.getName(), request.getCommunityId())) {
-            throw new RuntimeException("중복 카테고리");
-        }
+    public CategoryDTO updateCategory(Integer id, CategoryUpdateDTO request) {
+        
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("찾을 수 없는 카테고리입니다"));
                 category.setCommunity(communityRepository.getReferenceById(request.getCommunityId()));
@@ -53,20 +51,22 @@ public class CategoryService {
                 return categoryMapper.toResponse(updateCategory);
     }
     //카테고리 삭제
-    public void deleteCategory(int id){
-        categoryRepository.findById(id).orElseThrow(()->new RuntimeException("찾을 수 없는 카테고리입니다"));
-        categoryRepository.deleteById(id);
+    public void deleteCategory(Integer id){
+        Category category = categoryRepository.findById(id).orElseThrow(()->new RuntimeException("찾을 수 없는 카테고리입니다"));
+        category.onDelete();
+        categoryRepository.save(category);
     }   
 
-    // 커뮤니티 ID 기준 조회 (Page)
+    // 커뮤니티 ID 기준 조회 (List)
     public List<CategoryDTO> getCategoriesByCommunityId(Integer communityId) {
-        return categoryRepository.findAllByCommunityId(communityId)
+        return categoryRepository.findAllByCommunityIdAndDeletedAtIsNull(communityId)
                 .stream().map(categoryMapper::toResponse).toList();
     }
 
     // 단건 조회 (ID + CommunityId)
     public CategoryDTO getCategory(Integer categoryId, Integer communityId) {
-        Category category = categoryRepository.findByIdAndCommunityId(categoryId, communityId);
+        Category category = categoryRepository.findByIdAndCommunityIdAndDeletedAtIsNull(categoryId, communityId)
+                .orElseThrow(() -> new RuntimeException("찾을 수 없는 카테고리입니다"));
         return categoryMapper.toResponse(category);
     }
 
