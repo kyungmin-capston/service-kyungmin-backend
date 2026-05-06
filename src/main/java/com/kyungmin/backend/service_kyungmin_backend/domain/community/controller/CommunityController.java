@@ -78,4 +78,15 @@ public class CommunityController {
             @RequestParam(name = "size", defaultValue = "10") int size) {
         return communityService.getCommunitiesByRegion(regionId, regionDetailId, page, size);
     }
+    // 커뮤니티 좋아요
+    @PostMapping("/{communityId}/like")
+    @Operation(summary = "커뮤니티 좋아요", description = "특정 커뮤니티에 좋아요를 추가합니다.")
+    public void toggleCommunityLike(
+            @Parameter(description = "커뮤니티 ID", example = "1")
+            @PathVariable("communityId") Integer communityId,
+            @Parameter(description = "유저 ID", example = "1")
+            @RequestParam("userId") Integer userId) {
+        communityService.toggleLike(communityId, userId);
+    }
+    
 }

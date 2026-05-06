@@ -1,6 +1,8 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.service;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityLikeRepository;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -9,12 +11,14 @@ import org.springframework.stereotype.Service;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Community;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityLike;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.mapper.CommunityMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.Region;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.RegionDetail;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.repository.RegionDetailRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.repository.RegionRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -23,10 +27,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 @Transactional
 public class CommunityService {
+    private final CommunityLikeRepository communityLikeRepository;
     private final CommunityMapper communityMapper;
     private final CommunityRepository communityRepository;
     private final RegionRepository regionRepository;
     private final RegionDetailRepository regionDetailRepository;
+    private final UserRepository userRepository;
 
     // 커뮤니티 생성
     public CommunityDTO createCommunity(CommunityCreateDTO request) {
@@ -92,16 +98,32 @@ public class CommunityService {
         PageRequest pageRequest = PageRequest.of(page, size);
         if (regionDetailId != null) {
             RegionDetail regionDetail = regionDetailRepository.findById(regionDetailId)
-            .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 regionDetailId입니다."));
+                    .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 regionDetailId입니다."));
             return communityRepository.findByRegionDetailAndDeletedAtIsNull(regionDetail, pageRequest)
-            .map(communityMapper::toResponse);
+                    .map(communityMapper::toResponse);
         }
         Region region = regionRepository.findById(regionId)
-        .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 regionId입니다."));
+                .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 regionId입니다."));
         return communityRepository.findByRegionAndDeletedAtIsNull(region, pageRequest)
                 .map(communityMapper::toResponse);
 
     }
+
+    // 커뮤니티 좋아요 토글
+
+    public void toggleLike(Integer communityId, Integer userId) {
+    Optional<CommunityLike> like = communityLikeRepository.findByCommunity_IdAndUser_Id(communityId, userId);
+    if (like.isPresent()) {
+        communityLikeRepository.delete(like.get()); // 좋아요 취소
+    } else {
+        CommunityLike communityLike = new CommunityLike();
+        communityLike.setCommunity(communityRepository.findById(communityId)
+                .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 communityId입니다.")));
+        communityLike.setUser(userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 userId입니다.")));
+        communityLikeRepository.save(communityLike); // 좋아요 추가
+    }
+}
     // 커뮤니티 좋아요 순 조회
     // 유저별 커뮤니티 조회(내가 가입한 커뮤니티)
 }
