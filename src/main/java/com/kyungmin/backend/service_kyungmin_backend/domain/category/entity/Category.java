@@ -5,7 +5,8 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Com
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
+import lombok.Setter;
+@Setter
 @Getter
 @Entity
 @Table(name = "category")
