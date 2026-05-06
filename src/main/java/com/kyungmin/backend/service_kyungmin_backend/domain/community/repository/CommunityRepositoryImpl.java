@@ -11,18 +11,18 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Com
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunity;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
-
+import static com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunity.community;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 public class CommunityRepositoryImpl implements CommunityRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
-
+    // private final QCommunity community;
     @Override
     public Page<Community> search(CommunitySearchDTO cond, Pageable pageable) {
 
-        QCommunity community = QCommunity.community;
+        // QCommunity community = QCommunity.community;
 
         List<Community> content = queryFactory
                 .selectFrom(community)
@@ -56,15 +56,15 @@ public class CommunityRepositoryImpl implements CommunityRepositoryCustom {
     }
 
     private BooleanExpression regionEq(Integer regionId) {
-        return regionId != null ? QCommunity.community.region.id.eq(regionId) : null;
+        return regionId != null ? community.region.id.eq(regionId) : null;
     }
 
     private BooleanExpression regionDetailEq(Integer regionDetailId) {
-        return regionDetailId != null ? QCommunity.community.regionDetail.id.eq(regionDetailId) : null;
+        return regionDetailId != null ? community.regionDetail.id.eq(regionDetailId) : null;
     }
 
     private BooleanExpression keywordContains(String keyword) {
-        return keyword != null ? QCommunity.community.communityName.containsIgnoreCase(keyword) : null;
+        return keyword != null ? community.communityName.containsIgnoreCase(keyword) : null;
     }
 
 }
