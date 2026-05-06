@@ -1,19 +1,8 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.user.controller;
 
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.*;
+import org.springframework.web.bind.annotation.*;
 
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserCreateDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserLoginDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserSearchCriteriaDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.dto.UserSearchResultDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.service.UserService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -80,5 +69,14 @@ public class UserController {
     ) {
         userService.deleteUser(id);
     }
+    @PatchMapping("/{id}")
+    @Operation(summary = "회원 수정", description = "유저 ID로 전달한 필드만 부분 수정합니다. (비밀번호는 BCrypt로 저장)")
+    public UserDTO patchUser(
+            @Parameter(description = "유저 ID", example = "1") @PathVariable("id") Integer id,
+            @Valid @RequestBody UserUpdateDTO updateDTO
+    ) {
+        return userService.updateUserInfo(id, updateDTO);
+    }
+
 }
 
