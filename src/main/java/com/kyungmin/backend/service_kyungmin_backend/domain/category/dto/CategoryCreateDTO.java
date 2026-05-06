@@ -1,4 +1,4 @@
-package com.kyungmin.backend.service_kyungmin_backend.domain.post.dto;
+package com.kyungmin.backend.service_kyungmin_backend.domain.category.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

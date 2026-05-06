@@ -2,6 +2,7 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.post.entity;
 
 import java.time.LocalDateTime;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.category.entity.Category;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Community;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 
