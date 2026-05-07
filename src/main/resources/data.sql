@@ -6,13 +6,13 @@
 INSERT INTO region (created_at, deleted_at, region_name, updated_at)
 SELECT NOW(), NULL, v.region_name, NOW()
 FROM (VALUES
-          ('SEOUL'),
-          ('BUSAN'),
-          ('DAEGU'),
-          ('INCHEON'),
-          ('DAEJEON'),
-          ('GWANGJU'),
-          ('ULSAN')
+          ('서울'),
+          ('부산'),
+          ('대구'),
+          ('인천'),
+          ('대전'),
+          ('광주'),
+          ('울산')
      ) AS v(region_name)
 WHERE NOT EXISTS (
     SELECT 1 FROM region r WHERE r.region_name = v.region_name
@@ -25,16 +25,16 @@ WHERE NOT EXISTS (
 INSERT INTO region_detail (created_at, deleted_at, region_detail_name, updated_at, region_id)
 SELECT NOW(), NULL, x.region_detail_name, NOW(), r.id
 FROM (VALUES
-          ('SEOUL', 'GANGNAM'),
-          ('SEOUL', 'JONGNO'),
-          ('SEOUL', 'MAPO'),
-          ('BUSAN', 'HAEUNDAE'),
-          ('BUSAN', 'SUYEONG'),
-          ('DAEGU', 'SUSEONG'),
-          ('INCHEON', 'NAMGU'),
-          ('DAEJEON', 'YUSEONG'),
-          ('GWANGJU', 'DONGGU'),
-          ('ULSAN', 'NAMGU')
+          ('서울', '강남구'),
+          ('서울', '종로구'),
+          ('서울', '마포구'),
+          ('부산', '해운대구'),
+          ('부산', '수영구'),
+          ('대구', '수성구'),
+          ('인천', '남구'),
+          ('대전', '유성구'),
+          ('광주', '동구'),
+          ('울산', '남구')
      ) AS x(region_name, region_detail_name)
          JOIN (
     SELECT region_name, MIN(id) AS id
@@ -62,16 +62,16 @@ INSERT INTO "user" (
 SELECT NOW(), NULL, v.region, v.region_detail, NOW(),
        v.user_email, v.user_name, v.user_nickname, v.user_password, v.user_permission
 FROM (VALUES
-          ('SEOUL', 'GANGNAM', 'u1@test.com', 'user1', 'nick1', '1234', 'USER'),
-          ('SEOUL', 'JONGNO', 'u2@test.com', 'user2', 'nick2', '1234', 'USER'),
-          ('BUSAN', 'HAEUNDAE', 'u3@test.com', 'user3', 'nick3', '1234', 'USER'),
-          ('BUSAN', 'SUYEONG', 'u4@test.com', 'user4', 'nick4', '1234', 'USER'),
-          ('DAEGU', 'SUSEONG', 'u5@test.com', 'user5', 'nick5', '1234', 'USER'),
-          ('INCHEON', 'NAMGU', 'u6@test.com', 'user6', 'nick6', '1234', 'USER'),
-          ('DAEJEON', 'YUSEONG', 'u7@test.com', 'user7', 'nick7', '1234', 'USER'),
-          ('GWANGJU', 'DONGGU', 'u8@test.com', 'user8', 'nick8', '1234', 'USER'),
-          ('ULSAN', 'NAMGU', 'u9@test.com', 'user9', 'nick9', '1234', 'USER'),
-          ('SEOUL', 'MAPO', 'u10@test.com', 'user10', 'nick10', '1234', 'USER')
+          ('서울', '강남구', 'u1@test.com', 'user1', 'nick1', '1234', 'USER'),
+          ('서울', '종로구', 'u2@test.com', 'user2', 'nick2', '1234', 'USER'),
+          ('부산', '해운대구', 'u3@test.com', 'user3', 'nick3', '1234', 'USER'),
+          ('부산', '수영구', 'u4@test.com', 'user4', 'nick4', '1234', 'USER'),
+          ('대구', '수성구', 'u5@test.com', 'user5', 'nick5', '1234', 'USER'),
+          ('인천', '남구', 'u6@test.com', 'user6', 'nick6', '1234', 'USER'),
+          ('대전', '유성구', 'u7@test.com', 'user7', 'nick7', '1234', 'USER'),
+          ('광주', '동구', 'u8@test.com', 'user8', 'nick8', '1234', 'USER'),
+          ('울산', '남구', 'u9@test.com', 'user9', 'nick9', '1234', 'USER'),
+          ('서울', '마포구', 'u10@test.com', 'user10', 'nick10', '1234', 'USER')
      ) AS v(region, region_detail, user_email, user_name, user_nickname, user_password, user_permission)
 WHERE NOT EXISTS (
     SELECT 1 FROM "user" u WHERE u.user_email = v.user_email
