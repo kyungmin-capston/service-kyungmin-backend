@@ -85,6 +85,13 @@ public class UserService {
         return userMapper.toResponse(user);
     }
 
+    public UserFindIdResponseDTO findUserNameByEmail(UserFindIdRequestDTO request) {
+        User user = userRepository.findByUserEmailAndDeletedAtIsNull(request.getUserEmail())
+                .orElseThrow(() -> new RuntimeException("해당 이메일로 가입된 계정을 찾을 수 없습니다."));
+
+        return new UserFindIdResponseDTO(user.getUserName(), user.getCreatedAt());
+    }
+
     public void deleteUser(int id) {
         User user = userRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));

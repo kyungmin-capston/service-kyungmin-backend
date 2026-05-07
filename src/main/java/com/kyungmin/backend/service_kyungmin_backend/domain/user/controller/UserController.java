@@ -30,6 +30,12 @@ public class UserController {
         return userService.login(request);
     }
 
+    @PostMapping("/find-id")
+    @Operation(summary = "아이디 찾기", description = "이메일로 가입된 계정의 아이디(userName)를 조회합니다.")
+    public UserFindIdResponseDTO findId(@Valid @RequestBody UserFindIdRequestDTO request) {
+        return userService.findUserNameByEmail(request);
+    }
+
     @GetMapping
     @Operation(summary = "유저 목록 조회", description = "조건(userName, userNickname, userEmail, region, regionDetail, searchValue)으로 유저를 조회합니다. 기본값은 limit=10, offset=0 입니다.")
     public UserSearchResultDTO getUsers(
