@@ -1,10 +1,11 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.controller;
 
-import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchCriteriaDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchResultDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.service.CommunityService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -56,27 +57,49 @@ public class CommunityController {
     // 전체 조회 (페이징)
     @GetMapping
     @Operation(summary = "커뮤니티 전체 조회", description = "모든 커뮤니티를 조회합니다.")
-    public Page<CommunityDTO> getAll(
-            @Parameter(description = "페이지 번호", example = "0")
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @Parameter(description = "페이지 크기", example = "10")
-            @RequestParam(name = "size", defaultValue = "10") int size) {
-        return communityService.getCommunities(page, size);
+    public CommunitySearchResultDTO getAll(
+            @Parameter(description = "지역 ID", example = "1")
+            @RequestParam(name = "regionId", required = false) Integer regionId,
+            @Parameter(description = "지역 상세 ID", example = "1")
+            @RequestParam(name = "regionDetailId", required = false) Integer regionDetailId,
+            @Parameter(description = "검색어(커뮤니티명 LIKE 검색)", example = "강아지")
+            @RequestParam(name = "searchValue", required = false) String searchValue,
+            @Parameter(description = "조회 개수", example = "10")
+            @RequestParam(name = "limit", defaultValue = "10") Integer limit,
+            @Parameter(description = "조회 시작 위치", example = "0")
+            @RequestParam(name = "offset", defaultValue = "0") Integer offset
+    ) {
+        CommunitySearchCriteriaDTO criteria = new CommunitySearchCriteriaDTO();
+        criteria.setRegionId(regionId);
+        criteria.setRegionDetailId(regionDetailId);
+        criteria.setSearchValue(searchValue);
+        criteria.setLimit(limit);
+        criteria.setOffset(offset);
+        return communityService.getCommunities(criteria);
     }
 
     // 지역 필터 조회
     @GetMapping("/search")
     @Operation(summary = "지역별 커뮤니티 조회", description = "지정된 지역의 커뮤니티를 조회합니다.")
-    public Page<CommunityDTO> getByRegion(
+    public CommunitySearchResultDTO getByRegion(
             @Parameter(description = "지역 ID", example = "1")
             @RequestParam(name = "regionId") Integer regionId,
             @Parameter(description = "지역 상세 ID", example = "1")
             @RequestParam(name = "regionDetailId", required = false) Integer regionDetailId,
-            @Parameter(description = "페이지 번호", example = "0")
-            @RequestParam(name = "page", defaultValue = "0") int page,
-            @Parameter(description = "페이지 크기", example = "10")
-            @RequestParam(name = "size", defaultValue = "10") int size) {
-        return communityService.getCommunitiesByRegion(regionId, regionDetailId, page, size);
+            @Parameter(description = "검색어(커뮤니티명 LIKE 검색)", example = "강아지")
+            @RequestParam(name = "searchValue", required = false) String searchValue,
+            @Parameter(description = "조회 개수", example = "10")
+            @RequestParam(name = "limit", defaultValue = "10") Integer limit,
+            @Parameter(description = "조회 시작 위치", example = "0")
+            @RequestParam(name = "offset", defaultValue = "0") Integer offset
+    ) {
+        CommunitySearchCriteriaDTO criteria = new CommunitySearchCriteriaDTO();
+        criteria.setRegionId(regionId);
+        criteria.setRegionDetailId(regionDetailId);
+        criteria.setSearchValue(searchValue);
+        criteria.setLimit(limit);
+        criteria.setOffset(offset);
+        return communityService.getCommunities(criteria);
     }
     // 커뮤니티 좋아요
     @PostMapping("/{communityId}/like")

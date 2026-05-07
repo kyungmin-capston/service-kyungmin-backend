@@ -6,10 +6,14 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchCriteriaDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchResultDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Community;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityLike;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.mapper.CommunityMapper;
@@ -93,6 +97,24 @@ public class CommunityService {
                 .map(communityMapper::toResponse);
     }
 
+    // 커뮤니티 목록 조회 (검색조건 + limit/offset)
+    public CommunitySearchResultDTO getCommunities(CommunitySearchCriteriaDTO criteria) {
+        int limit = normalizeLimit(criteria.getLimit());
+        int offset = normalizeOffset(criteria.getOffset());
+        Pageable pageable = PageRequest.of(offset / limit, limit);
+
+        CommunitySearchDTO cond = new CommunitySearchDTO(
+                criteria.getRegionId(),
+                criteria.getRegionDetailId(),
+                criteria.getSearchValue());
+
+        Page<Community> communitiesPage = communityRepository.search(cond, pageable);
+
+        return new CommunitySearchResultDTO(
+                communitiesPage.map(communityMapper::toResponse).getContent(),
+                communitiesPage.getTotalElements());
+    }
+
     // 지역별 커뮤니티 조회
     public Page<CommunityDTO> getCommunitiesByRegion(Integer regionId, Integer regionDetailId, int page, int size) {
         PageRequest pageRequest = PageRequest.of(page, size);
@@ -126,4 +148,18 @@ public class CommunityService {
 }
     // 커뮤니티 좋아요 순 조회
     // 유저별 커뮤니티 조회(내가 가입한 커뮤니티)
+
+    private int normalizeLimit(Integer limit) {
+        if (limit == null || limit <= 0) {
+            return 10;
+        }
+        return limit;
+    }
+
+    private int normalizeOffset(Integer offset) {
+        if (offset == null || offset < 0) {
+            return 0;
+        }
+        return offset;
+    }
 }

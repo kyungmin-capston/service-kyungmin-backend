@@ -30,7 +30,7 @@ public class CommunityRepositoryImpl implements CommunityRepositoryCustom {
                         deletedAtIsNull(community),
                         regionEq(cond.getRegionId()),
                         regionDetailEq(cond.getRegionDetailId()),
-                        keywordContains(cond.getKeyword()))
+                        keywordContains(cond.getSearchValue()))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
                 .orderBy(community.createdAt.desc()) // 기본 정렬
@@ -43,7 +43,7 @@ public class CommunityRepositoryImpl implements CommunityRepositoryCustom {
                         deletedAtIsNull(community),
                         regionEq(cond.getRegionId()),
                         regionDetailEq(cond.getRegionDetailId()),
-                        keywordContains(cond.getKeyword()))
+                        keywordContains(cond.getSearchValue()))
                 .fetchOne();
 
         return new PageImpl<>(content, pageable, total);

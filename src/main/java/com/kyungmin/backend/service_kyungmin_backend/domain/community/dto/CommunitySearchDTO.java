@@ -12,5 +12,5 @@ import lombok.Setter;
 public class CommunitySearchDTO {
     private Integer regionId;
     private Integer regionDetailId;
-    private String keyword; // title 검색
+    private String searchValue; // 커뮤니티명 검색
 }
