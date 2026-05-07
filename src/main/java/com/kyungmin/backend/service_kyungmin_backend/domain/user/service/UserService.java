@@ -92,6 +92,19 @@ public class UserService {
         return new UserFindIdResponseDTO(user.getUserName(), user.getCreatedAt());
     }
 
+    public UserDTO resetPassword(UserResetPasswordDTO request) {
+        User user = userRepository.findByUserNameAndUserEmailAndDeletedAtIsNull(
+                        request.getUserName(),
+                        request.getUserEmail()
+                )
+                .orElseThrow(() -> new RuntimeException("해당 정보로 가입된 계정을 찾을 수 없습니다."));
+
+        user.setUserPassword(passwordEncoder.encode(request.getNewPassword()));
+
+        User saved = userRepository.save(user);
+        return userMapper.toResponse(saved);
+    }
+
     public void deleteUser(int id) {
         User user = userRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));

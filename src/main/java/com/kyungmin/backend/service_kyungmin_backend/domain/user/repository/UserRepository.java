@@ -10,6 +10,7 @@ public interface UserRepository extends JpaRepository<User, Integer>, UserCustom
     Optional<User> findByIdAndDeletedAtIsNull(Integer id);
     Optional<User> findByUserNameAndDeletedAtIsNull(String userName);
     Optional<User> findByUserEmailAndDeletedAtIsNull(String userEmail);
+    Optional<User> findByUserNameAndUserEmailAndDeletedAtIsNull(String userName, String userEmail);
     boolean existsByUserNameAndDeletedAtIsNull(String userName);
     boolean existsByUserNicknameAndDeletedAtIsNull(String userNickname);
 

@@ -36,6 +36,12 @@ public class UserController {
         return userService.findUserNameByEmail(request);
     }
 
+    @PostMapping("/reset-password")
+    @Operation(summary = "비밀번호 재설정", description = "userName + userEmail로 사용자를 조회한 뒤 새 비밀번호를 BCrypt로 저장합니다.")
+    public UserDTO resetPassword(@Valid @RequestBody UserResetPasswordDTO request) {
+        return userService.resetPassword(request);
+    }
+
     @GetMapping
     @Operation(summary = "유저 목록 조회", description = "조건(userName, userNickname, userEmail, region, regionDetail, searchValue)으로 유저를 조회합니다. 기본값은 limit=10, offset=0 입니다.")
     public UserSearchResultDTO getUsers(
