@@ -88,5 +88,22 @@ public class CommunityController {
             @RequestParam("userId") Integer userId) {
         communityService.toggleLike(communityId, userId);
     }
-    
+    //좋아요 수 조회
+    @GetMapping("/{communityId}/likes/count")
+    @Operation(summary = "커뮤니티 좋아요 수 조회", description = "특정 커뮤니티의 좋아요 수를 조회합니다.")
+    public long getLikeCount(
+            @Parameter(description = "커뮤니티 ID", example = "1")
+            @PathVariable("communityId") Integer communityId) {
+        return communityService.getLikeCount(communityId);
+    }
+    // 좋아요 순 조회
+    @GetMapping("/likes/rank")
+    @Operation(summary = "커뮤니티 좋아요 순 조회", description = "좋아요 수에 따라 커뮤니티를 조회합니다.")
+    public Page<CommunityDTO> getCommunitiesByLikes(
+            @Parameter(description = "페이지 번호", example = "0")
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @Parameter(description = "페이지 크기", example = "10")
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        return communityService.getCommunitiesByLikes(page, size);
+    }
 }

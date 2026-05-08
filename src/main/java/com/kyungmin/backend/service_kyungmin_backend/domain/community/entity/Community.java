@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.Region;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.RegionDetail;
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -46,6 +47,10 @@ public class Community {
 
     @Column(name = "introduce", nullable = false, columnDefinition = "text")
     private String introduce;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "community_creator_id")
+    private User creator;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

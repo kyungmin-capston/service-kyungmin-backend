@@ -1,5 +1,8 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.dto;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberRank;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberStatus;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -13,5 +16,6 @@ public class CommunityMemberDTO {
     private Integer id;
     private Integer communityId;
     private Integer userId;
-    private String rank;
+    private CommunityMemberRank rank;
+    private CommunityMemberStatus status;
 }

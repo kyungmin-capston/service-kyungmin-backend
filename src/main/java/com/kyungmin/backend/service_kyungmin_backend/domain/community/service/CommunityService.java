@@ -1,6 +1,8 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityLikeRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityMemberRepository;
+
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -12,12 +14,16 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.Commun
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Community;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityLike;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMember;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberRank;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberStatus;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.mapper.CommunityMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.Region;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.RegionDetail;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.repository.RegionDetailRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.repository.RegionRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
 
 import jakarta.transaction.Transactional;
@@ -33,6 +39,7 @@ public class CommunityService {
     private final RegionRepository regionRepository;
     private final RegionDetailRepository regionDetailRepository;
     private final UserRepository userRepository;
+    private final CommunityMemberRepository communityMemberRepository;
 
     // 커뮤니티 생성
     public CommunityDTO createCommunity(CommunityCreateDTO request) {
@@ -48,7 +55,19 @@ public class CommunityService {
                     .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 regionDetailId입니다."));
             community.setRegionDetail(regionDetail);
         }
+        if (request.getUserId() != null) {
+            User user = userRepository.findById(request.getUserId())
+                    .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 userId입니다."));
+            community.setCreator(user);
+        }
         communityRepository.save(community);
+        
+        CommunityMember communityMember = new CommunityMember();
+        communityMember.setCommunity(community);
+        communityMember.setUser(community.getCreator());
+        communityMember.setRank(CommunityMemberRank.ADMIN); // 생성자는 ADMIN 권한 부여
+        communityMember.setStatus(CommunityMemberStatus.APPROVED); // 생성자는 바로 ACTIVE 상태
+        communityMemberRepository.save(communityMember); // 커뮤니티 멤버 저장
         return communityMapper.toResponse(community);
     }
 
@@ -83,7 +102,12 @@ public class CommunityService {
     public CommunityDTO getCommunity(Integer communityId) {
         Community community = communityRepository.findById(communityId)
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 communityId입니다."));
-        return communityMapper.toResponse(community);
+                CommunityDTO communityDTO = communityMapper.toResponse(community);
+                Long likeCount = communityRepository.countByCommunityId(communityId);
+                communityDTO.setLikeCount(likeCount);
+                boolean likedByUser = communityLikeRepository.existsByCommunity_IdAndUser_Id(communityId, 1);  //하드 코딩 로그인시 변경  
+                communityDTO.setLiked(likedByUser);
+                return communityDTO;
     }
 
     // 커뮤니티 전체 조회
@@ -125,5 +149,24 @@ public class CommunityService {
     }
 }
     // 커뮤니티 좋아요 순 조회
+        public Page<CommunityDTO> getCommunitiesByLikes(int page, int size) {
+        PageRequest pageRequest = PageRequest.of(page, size);
+        return communityRepository.findCommunityLikeRank(pageRequest)
+                .map(result -> {
+                    Integer communityId = (Integer) result[0];
+                    return communityRepository.findById(communityId)
+                            .map(communityMapper::toResponse)
+                            .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 communityId입니다."));
+        });
+    }
+    // 커뮤니티 좋아요 수 조회
+    public Long getLikeCount(Integer communityId) {
+        return communityRepository.countByCommunityId(communityId);
+    }
     // 유저별 커뮤니티 조회(내가 가입한 커뮤니티)
+        public Page<CommunityDTO> getCommunitiesByUser(Integer userId, int page, int size) {
+                PageRequest pageRequest = PageRequest.of(page, size);
+                return communityMemberRepository.findByUserId(userId, pageRequest)
+                        .map(communityMember -> communityMapper.toResponse(communityMember.getCommunity()));
+        }
 }
