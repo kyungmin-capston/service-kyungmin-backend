@@ -2,6 +2,7 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.community.service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityLikeRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityMemberRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityQueryRepository;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -17,6 +18,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Com
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMember;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberRank;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberStatus;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunitySortType;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.mapper.CommunityMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.Region;
@@ -40,6 +42,7 @@ public class CommunityService {
     private final RegionDetailRepository regionDetailRepository;
     private final UserRepository userRepository;
     private final CommunityMemberRepository communityMemberRepository;
+    private final CommunityQueryRepository communityQueryRepository;
 
     // 커뮤니티 생성
     public CommunityDTO createCommunity(CommunityCreateDTO request) {
@@ -168,5 +171,20 @@ public class CommunityService {
                 PageRequest pageRequest = PageRequest.of(page, size);
                 return communityMemberRepository.findByUserId(userId, pageRequest)
                         .map(communityMember -> communityMapper.toResponse(communityMember.getCommunity()));
+        }
+    
+        // 커뮤니티 검색
+        public Page<CommunityDTO> searchCommunities(Integer userId, Integer regionId, Integer regionDetailId, String keyword, CommunitySortType sortType, int page, int size) {
+                PageRequest pageRequest = PageRequest.of(page, size);
+                return communityQueryRepository.searchCommunities(userId, regionId, regionDetailId, keyword, sortType, pageRequest)
+                        .map(result -> {
+                                Integer communityId = result.getId();
+                                CommunityDTO dto = communityRepository.findById(communityId)
+                                        .map(communityMapper::toResponse)
+                                        .orElseThrow(() -> new IllegalArgumentException("유효하지 않은 communityId입니다."));
+                                dto.setLikeCount(result.getLikeCount());
+                                dto.setLiked(Boolean.TRUE.equals(result.getIsLiked()));
+                                return dto;
+                        });
         }
 }

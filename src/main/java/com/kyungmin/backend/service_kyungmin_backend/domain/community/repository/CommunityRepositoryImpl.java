@@ -6,10 +6,16 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchConditionDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Community;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunity;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunityLike;
+import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.CaseBuilder;
+import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.jpa.JPAExpressions;
+import com.querydsl.jpa.JPQLQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import static com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunity.community;
 import lombok.RequiredArgsConstructor;
@@ -18,14 +24,38 @@ import lombok.RequiredArgsConstructor;
 public class CommunityRepositoryImpl implements CommunityRepositoryCustom {
 
     private final JPAQueryFactory queryFactory;
-    // private final QCommunity community;
+    private final QCommunityLike communityLike = QCommunityLike.communityLike;
+
     @Override
-    public Page<Community> search(CommunitySearchDTO cond, Pageable pageable) {
+    public Page<CommunitySearchDTO> search(CommunitySearchConditionDTO cond, Pageable pageable) {
 
-        // QCommunity community = QCommunity.community;
+        JPQLQuery<Long> likeCountExpr = JPAExpressions
+                .select(communityLike.count())
+                .from(communityLike)
+                .where(communityLike.community.id.eq(community.id));
+        BooleanExpression isLikedExpr = cond.getMemberId() != null
+                ? JPAExpressions
+                        .selectOne()
+                        .from(communityLike)
+                        .where(
+                                communityLike.community.id.eq(community.id),
+                                communityLike.user.id.eq(cond.getMemberId()))
+                        .exists()
+                : Expressions.FALSE;
+        List<CommunitySearchDTO> content = queryFactory
+                .select(Projections.constructor(CommunitySearchDTO.class,
+                        community.id,
+                        community.communityName,
+                        community.region.id,
+                        community.regionDetail.id,
+                        community.simpleIntroduce,
+                        community.introduce,
+                        likeCountExpr,
+                        new CaseBuilder()
+                                .when(isLikedExpr).then(Boolean.TRUE)
+                                .otherwise(Boolean.FALSE)))
 
-        List<Community> content = queryFactory
-                .selectFrom(community)
+                .from(community)
                 .where(
                         deletedAtIsNull(community),
                         regionEq(cond.getRegionId()),
