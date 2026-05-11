@@ -1,5 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.dto;
 
+import java.time.LocalDateTime;
+
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberRankEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberStatusEnum;
 
@@ -18,4 +20,5 @@ public class CommunityMemberDTO {
     private Integer userId;
     private MemberRankEnum rank;
     private MemberStatusEnum status;
+    private LocalDateTime approvedAt;
 }
