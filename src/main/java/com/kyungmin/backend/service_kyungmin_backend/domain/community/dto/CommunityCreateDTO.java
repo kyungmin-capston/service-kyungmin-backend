@@ -26,4 +26,8 @@ public class CommunityCreateDTO {
 
     @NotBlank(message = "introduce는 필수입니다.")
     private String introduce;
+
+    private Integer userId; // 커뮤니티 생성자 ID 시큐리티 들어가면 로그인한 유저의 ID로 설정
+
+    private String imageUrl;
 }

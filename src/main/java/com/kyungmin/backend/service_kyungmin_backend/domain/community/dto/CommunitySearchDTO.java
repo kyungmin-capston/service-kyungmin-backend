@@ -10,7 +10,13 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CommunitySearchDTO {
+    private Integer id;
+    private String communityName;
     private Integer regionId;
     private Integer regionDetailId;
-    private String searchValue; // 커뮤니티명 검색
+    private String simpleIntroduce;
+    private String introduce;
+    private Long likeCount;
+    private Long memberCount;
+    private Boolean liked;
 }
