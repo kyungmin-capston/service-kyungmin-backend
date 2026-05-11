@@ -3,6 +3,7 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.community.repositor
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDetailDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.SortTypeEnum;
 
@@ -16,4 +17,6 @@ public interface CommunityQueryRepository {
             SortTypeEnum sortType,
             Pageable pageable
     );
+
+    CommunityDetailDTO getCommunity(Integer userId, Integer communityId);
 }

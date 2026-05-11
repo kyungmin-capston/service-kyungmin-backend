@@ -8,12 +8,17 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDetailDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberRankEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberStatusEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.SortTypeEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Post;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunity;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunityLike;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunityMember;
 import com.querydsl.core.types.Expression;
+import com.querydsl.core.types.ExpressionUtils;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
@@ -79,9 +84,7 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
                 return new PageImpl<>(content, pageable, total == null ? 0 : total);
         }
 
-        // =========================
         // 좋아요 여부
-        // =========================
         private BooleanExpression isLikedByUser(Integer userId) {
                 if (userId == null) {
                         return Expressions.FALSE;
@@ -96,9 +99,7 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
                                 .exists();
         }
 
-        // =========================
-        // like Count
-        // =========================
+        // 좋아요 카운트
         private Expression<Long> likeCount(QCommunity community) {
 
                 return JPAExpressions
@@ -107,21 +108,49 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
                                 .where(communityLike.community.id.eq(community.id));
         }
 
-        // =========================
-        // member Count
-        // =========================
+        // 멤버 카운트
         private Expression<Long> memberCount(QCommunity community) {
 
                 return JPAExpressions
                                 .select(communityMember.count())
                                 .from(communityMember)
-                                .where(communityMember.community.id.eq(community.id));
-                                        
+                                .where(communityMember.community.id.eq(community.id),
+                                                communityMember.status.eq(MemberStatusEnum.APPROVED));
         }
 
-        // =========================
-        // SORT LOGIC
-        // =========================
+        // 가입여부
+        private Expression<Boolean> isJoinedByUser(Integer userId) {
+
+                if (userId == null) {
+                        return Expressions.constant(false);
+                }
+
+                return JPAExpressions
+                                .selectOne()
+                                .from(communityMember)
+                                .where(
+                                                communityMember.community.id.eq(community.id),
+                                                communityMember.user.id.eq(userId),
+                                                communityMember.status.eq(MemberStatusEnum.APPROVED))
+                                .exists();
+        }
+
+        // 내역할
+        private Expression<MemberRankEnum> myRank(Integer userId) {
+
+                if (userId == null) {
+                        return Expressions.nullExpression(MemberRankEnum.class);
+                }
+
+                return JPAExpressions
+                                .select(communityMember.rank)
+                                .from(communityMember)
+                                .where(
+                                                communityMember.community.id.eq(community.id),
+                                                communityMember.user.id.eq(userId));
+        }
+
+        // 정렬 로직
         private OrderSpecifier<?> applySort(SortTypeEnum sortType, QCommunity community) {
 
                 if (sortType == null) {
@@ -162,5 +191,52 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
                 return (keyword != null && !keyword.isBlank())
                                 ? community.communityName.containsIgnoreCase(keyword)
                                 : null;
+        }
+
+        @Override
+        public CommunityDetailDTO getCommunity(Integer userId, Integer communityId) {
+
+                return queryFactory
+                                .select(Projections.fields(
+                                                CommunityDetailDTO.class,
+
+                                                community.id,
+
+                                                community.communityName,
+
+                                                community.region.id.as("regionId"),
+
+                                                community.regionDetail.id.as("regionDetailId"),
+
+                                                community.simpleIntroduce,
+
+                                                community.introduce,
+
+                                                ExpressionUtils.as(
+                                                                likeCount(community),
+                                                                "likeCount"),
+
+                                                ExpressionUtils.as(
+                                                                memberCount(community),
+                                                                "memberCount"),
+
+                                                ExpressionUtils.as(
+                                                                isLikedByUser(userId),
+                                                                "liked"),
+
+                                                community.imgURL,
+
+                                                ExpressionUtils.as(
+                                                                isJoinedByUser(userId),
+                                                                "joined"),
+
+                                                ExpressionUtils.as(
+                                                                myRank(userId),
+                                                                "myRank")))
+                                .from(community)
+                                .where(
+                                                community.id.eq(communityId),
+                                                community.deletedAt.isNull())
+                                .fetchOne();
         }
 }

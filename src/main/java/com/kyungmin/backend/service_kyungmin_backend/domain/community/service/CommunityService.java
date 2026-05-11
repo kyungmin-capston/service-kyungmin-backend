@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDetailDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Community;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityLike;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMember;
@@ -119,37 +120,12 @@ public class CommunityService {
         }
 
         // 커뮤니티 단건 조회
-        public CommunityDTO getCommunity(Integer communityId) {
-                Community community = findActiveCommunity(communityId);
-                CommunityDTO communityDTO = communityMapper.toResponse(community);
-                Long likeCount = communityRepository.countByCommunityId(communityId);
-                communityDTO.setLikeCount(likeCount);
-                boolean likedByUser = communityLikeRepository.existsByCommunity_IdAndUser_Id(communityId, 1); // 하드 코딩
-                                                                                                              // 로그인시 변경
-                communityDTO.setLiked(likedByUser);
-                return communityDTO;
+        public CommunityDetailDTO getCommunity(Integer userId, Integer communityId) {
+                return communityQueryRepository
+            .getCommunity(userId, communityId);
         }
 
-        // 커뮤니티 전체 조회
-        public Page<CommunityDTO> getCommunities(int page, int size) {
-                PageRequest pageRequest = pageRequest(page, size);
-                return communityRepository.findByDeletedAtIsNull(pageRequest)
-                                .map(communityMapper::toResponse);
-        }
-
-        // 지역별 커뮤니티 조회
-        public Page<CommunityDTO> getCommunitiesByRegion(Integer regionId, Integer regionDetailId, int page, int size) {
-                PageRequest pageRequest = pageRequest(page, size);
-                if (regionDetailId != null) {
-                        RegionDetail regionDetail = findRegionDetail(regionDetailId);
-                        return communityRepository.findByRegionDetailAndDeletedAtIsNull(regionDetail, pageRequest)
-                                        .map(communityMapper::toResponse);
-                }
-                Region region = findRegion(regionId);
-                return communityRepository.findByRegionAndDeletedAtIsNull(region, pageRequest)
-                                .map(communityMapper::toResponse);
-
-        }
+ 
 
         // 커뮤니티 좋아요 토글
 
@@ -168,16 +144,7 @@ public class CommunityService {
                 }
         }
 
-        // 커뮤니티 좋아요 순 조회
-        public Page<CommunityDTO> getCommunitiesByLikes(int page, int size) {
-                PageRequest pageRequest = pageRequest(page, size);
-                return communityRepository.findCommunityLikeRank(pageRequest)
-                                .map(result -> {
-                                        Integer communityId = (Integer) result[0];
-                                        Community community = findActiveCommunity(communityId);
-                                        return communityMapper.toResponse(community);
-                                });
-        }
+       
 
         // 커뮤니티 좋아요 수 조회
         public Long getLikeCount(Integer communityId) {

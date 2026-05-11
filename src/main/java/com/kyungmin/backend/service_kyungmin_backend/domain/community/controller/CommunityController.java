@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDetailDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.SortTypeEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.service.CommunityService;
 
@@ -48,9 +49,10 @@ public class CommunityController {
     // 단건 조회
     @GetMapping("/{communityId}")
     @Operation(summary = "커뮤니티 단건 조회", description = "특정 커뮤니티를 조회합니다.")
-    public CommunityDTO getOne(
-            @Parameter(description = "커뮤니티 ID", example = "1") @PathVariable("communityId") Integer communityId) {
-        return communityService.getCommunity(communityId);
+    public CommunityDetailDTO getOne(
+            @Parameter(description = "커뮤니티 ID", example = "1") @PathVariable("communityId") Integer communityId,
+            @Parameter(description = "유저 ID",example = "1") @RequestParam(name = "userId",required = false) Integer userId) {
+        return communityService.getCommunity(userId, communityId);
     }
 
     // 커뮤니티 좋아요(토글)

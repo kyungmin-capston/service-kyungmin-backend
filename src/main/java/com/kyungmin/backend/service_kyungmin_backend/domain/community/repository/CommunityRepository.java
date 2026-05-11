@@ -25,17 +25,7 @@ public interface CommunityRepository extends JpaRepository<Community, Integer> {
     // 지역상세별 커뮤니티 조회
     Page<Community> findByRegionDetailAndDeletedAtIsNull(RegionDetail regionDetail, Pageable pageable);
 
-    // 커뮤니티 좋아요 순 정렬
-    @Query("""
-                        SELECT c.id, COUNT(l)
-            FROM Community c
-            LEFT JOIN CommunityLike l ON l.community = c
-            WHERE c.deletedAt IS NULL
-            GROUP BY c.id
-            ORDER BY COUNT(l) DESC
-                    """)
-    Page<Object[]> findCommunityLikeRank(Pageable pageable);
-
+    
     // 커뮤니티 좋아요 수 조회
     @Query("""
                 SELECT COUNT(l)

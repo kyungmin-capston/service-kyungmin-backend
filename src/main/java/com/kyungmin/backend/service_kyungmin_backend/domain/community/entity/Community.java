@@ -48,6 +48,9 @@ public class Community {
     @Column(name = "introduce", nullable = false, columnDefinition = "text")
     private String introduce;
 
+    @Column(name = "imgURL")
+    private String imgURL;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "community_creator_id")
     private User creator;

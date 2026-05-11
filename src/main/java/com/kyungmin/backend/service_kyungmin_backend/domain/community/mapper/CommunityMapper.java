@@ -15,4 +15,6 @@ public interface CommunityMapper {
     @Mapping(target = "memberCount", ignore = true)
     @Mapping(target = "liked", ignore = true)
     CommunityDTO toResponse(Community community);
+
+
 }
