@@ -1,5 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberRankEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberStatusEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 
 import jakarta.persistence.Column;
@@ -37,10 +39,10 @@ public class CommunityMember {
     
     @Enumerated(EnumType.STRING)
     @Column(name = "\"rank\"", length = 10, nullable = false)
-    private CommunityMemberRank rank;
+    private MemberRankEnum rank;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20, nullable = false)
-    private CommunityMemberStatus status;
+    private MemberStatusEnum status;
 }
 

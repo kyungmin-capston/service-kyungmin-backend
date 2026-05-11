@@ -12,7 +12,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Com
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.Region;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.RegionDetail;
 
-public interface CommunityRepository extends JpaRepository<Community, Integer>, CommunityRepositoryCustom {
+public interface CommunityRepository extends JpaRepository<Community, Integer> {
     // 커뮤니티 단건 조회
     Optional<Community> findByIdAndDeletedAtIsNull(Integer id);
 
@@ -25,7 +25,6 @@ public interface CommunityRepository extends JpaRepository<Community, Integer>, 
     // 지역상세별 커뮤니티 조회
     Page<Community> findByRegionDetailAndDeletedAtIsNull(RegionDetail regionDetail, Pageable pageable);
 
-    // 커뮤니티 이름으로 검색
     // 커뮤니티 좋아요 순 정렬
     @Query("""
                         SELECT c.id, COUNT(l)

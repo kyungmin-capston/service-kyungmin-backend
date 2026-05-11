@@ -9,9 +9,11 @@ import org.springframework.stereotype.Repository;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunitySortType;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.SortTypeEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunity;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunityLike;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.QCommunityMember;
+import com.querydsl.core.types.Expression;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
@@ -24,121 +26,141 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
 
-    private final JPAQueryFactory queryFactory;
-
-    @Override
-    public Page<CommunitySearchDTO> searchCommunities(
-            Integer userId,
-            Integer regionId,
-            Integer regionDetailId,
-            String keyword,
-            CommunitySortType sortType,
-            Pageable pageable) {
-
+        private final JPAQueryFactory queryFactory;
         QCommunity community = QCommunity.community;
         QCommunityLike communityLike = QCommunityLike.communityLike;
+        QCommunityMember communityMember = QCommunityMember.communityMember;
 
-        List<CommunitySearchDTO> content = queryFactory
-                .select(Projections.constructor(
-                        CommunitySearchDTO.class,
-                        community.id,
-                        community.communityName,
-                        community.region.id,
-                        community.regionDetail.id,
-                        community.simpleIntroduce,
-                        community.introduce,
-                        // 좋아요 개수 (서브쿼리)
-                        JPAExpressions
-                                .select(QCommunityLike.communityLike.count())
-                                .from(QCommunityLike.communityLike)
-                                .where(QCommunityLike.communityLike.community.id.eq(community.id)),
+        @Override
+        public Page<CommunitySearchDTO> searchCommunities(
+                        Integer userId,
+                        Integer regionId,
+                        Integer regionDetailId,
+                        String keyword,
+                        SortTypeEnum sortType,
+                        Pageable pageable) {
 
-                        // 내가 좋아요 눌렀는지
-                        isLikedByUser(userId)))
-                .from(community)
-                .where(
-                        deletedAtIsNull(community),
-                        regionEq(community, regionId),
-                        regionDetailEq(community, regionDetailId),
-                        keywordContains(community, keyword))
-                .orderBy(applySort(sortType, community))
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+                List<CommunitySearchDTO> content = queryFactory
+                                .select(Projections.constructor(
+                                                CommunitySearchDTO.class,
+                                                community.id,
+                                                community.communityName,
+                                                community.region.id,
+                                                community.regionDetail.id,
+                                                community.simpleIntroduce,
+                                                community.introduce,
+                                                // 좋아요 개수 (서브쿼리)
+                                                likeCount(community),
+                                                // 멤버 수
+                                                memberCount(community),
+                                                // 내가 좋아요 눌렀는지
+                                                isLikedByUser(userId)))
+                                .from(community)
+                                .where(
+                                                deletedAtIsNull(community),
+                                                regionEq(community, regionId),
+                                                regionDetailEq(community, regionDetailId),
+                                                keywordContains(community, keyword))
+                                .orderBy(applySort(sortType, community))
+                                .offset(pageable.getOffset())
+                                .limit(pageable.getPageSize())
+                                .fetch();
 
-        Long total = queryFactory
-                .select(community.count())
-                .from(community)
-                .where(
-                        deletedAtIsNull(community),
-                        regionEq(community, regionId),
-                        regionDetailEq(community, regionDetailId),
-                        keywordContains(community, keyword))
-                .fetchOne();
+                Long total = queryFactory
+                                .select(community.count())
+                                .from(community)
+                                .where(
+                                                deletedAtIsNull(community),
+                                                regionEq(community, regionId),
+                                                regionDetailEq(community, regionDetailId),
+                                                keywordContains(community, keyword))
+                                .fetchOne();
 
-        return new PageImpl<>(content, pageable, total == null ? 0 : total);
-    }
-
-    // =========================
-    // IS LIKED BY USER
-    // =========================
-    private BooleanExpression isLikedByUser(Integer userId) {
-        if (userId == null) {
-            return Expressions.FALSE;
+                return new PageImpl<>(content, pageable, total == null ? 0 : total);
         }
 
-        QCommunityLike like = QCommunityLike.communityLike;
+        // =========================
+        // 좋아요 여부
+        // =========================
+        private BooleanExpression isLikedByUser(Integer userId) {
+                if (userId == null) {
+                        return Expressions.FALSE;
+                }
 
-        return JPAExpressions
-                .selectOne()
-                .from(like)
-                .where(
-                        like.community.id.eq(QCommunity.community.id),
-                        like.user.id.eq(userId))
-                .exists();
-    }
-
-    // =========================
-    // SORT LOGIC
-    // =========================
-    private OrderSpecifier<?> applySort(CommunitySortType sortType, QCommunity community) {
-
-        if (sortType == null) {
-            return community.createdAt.desc();
+                return JPAExpressions
+                                .selectOne()
+                                .from(communityLike)
+                                .where(
+                                                communityLike.community.id.eq(community.id),
+                                                communityLike.user.id.eq(userId))
+                                .exists();
         }
 
-        return switch (sortType) {
-            case LATEST -> community.createdAt.desc();
-            case OLDEST -> community.createdAt.asc();
+        // =========================
+        // like Count
+        // =========================
+        private Expression<Long> likeCount(QCommunity community) {
 
-            // 좋아요 많은 순 (서브쿼리 정렬)
-            case MOST_LIKED -> new OrderSpecifier<Long>(
-                    com.querydsl.core.types.Order.DESC,
-                    JPAExpressions
-                            .select(QCommunityLike.communityLike.count())
-                            .from(QCommunityLike.communityLike)
-                            .where(QCommunityLike.communityLike.community.id.eq(community.id)));
-        };
-    }
+                return JPAExpressions
+                                .select(communityLike.count())
+                                .from(communityLike)
+                                .where(communityLike.community.id.eq(community.id));
+        }
 
-    // =========================
-    // CONDITIONS
-    // =========================
-    private BooleanExpression deletedAtIsNull(QCommunity community) {
-        return community.deletedAt.isNull();
-    }
+        // =========================
+        // member Count
+        // =========================
+        private Expression<Long> memberCount(QCommunity community) {
 
-    private BooleanExpression regionEq(QCommunity community, Integer regionId) {
-        return regionId != null ? community.region.id.eq(regionId) : null;
-    }
+                return JPAExpressions
+                                .select(communityMember.count())
+                                .from(communityMember)
+                                .where(communityMember.community.id.eq(community.id));
+                                        
+        }
 
-    private BooleanExpression regionDetailEq(QCommunity community, Integer regionDetailId) {
-        return regionDetailId != null ? community.regionDetail.id.eq(regionDetailId) : null;
-    }
+        // =========================
+        // SORT LOGIC
+        // =========================
+        private OrderSpecifier<?> applySort(SortTypeEnum sortType, QCommunity community) {
 
-    private BooleanExpression keywordContains(QCommunity community, String keyword) {
-        return (keyword != null && !keyword.isBlank())
-                ? community.communityName.containsIgnoreCase(keyword)
-                : null;
-    }
+                if (sortType == null) {
+                        return community.createdAt.desc();
+                }
+
+                return switch (sortType) {
+                        case LATEST -> community.createdAt.desc();
+                        case OLDEST -> community.createdAt.asc();
+
+                        // 좋아요 많은 순 (서브쿼리 정렬)
+                        case MOST_LIKED -> new OrderSpecifier<Long>(
+                                        com.querydsl.core.types.Order.DESC,
+                                        JPAExpressions
+                                                        .select(communityLike.count())
+                                                        .from(communityLike)
+                                                        .where(communityLike.community.id
+                                                                        .eq(community.id)));
+                };
+        }
+
+        // =========================
+        // CONDITIONS
+        // =========================
+        private BooleanExpression deletedAtIsNull(QCommunity community) {
+                return community.deletedAt.isNull();
+        }
+
+        private BooleanExpression regionEq(QCommunity community, Integer regionId) {
+                return regionId != null ? community.region.id.eq(regionId) : null;
+        }
+
+        private BooleanExpression regionDetailEq(QCommunity community, Integer regionDetailId) {
+                return regionDetailId != null ? community.regionDetail.id.eq(regionDetailId) : null;
+        }
+
+        private BooleanExpression keywordContains(QCommunity community, String keyword) {
+                return (keyword != null && !keyword.isBlank())
+                                ? community.communityName.containsIgnoreCase(keyword)
+                                : null;
+        }
 }

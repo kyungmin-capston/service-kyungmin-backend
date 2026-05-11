@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunitySortType;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.SortTypeEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.service.CommunityService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -80,10 +80,10 @@ public class CommunityController {
             @Parameter(description = "지역 ID") @RequestParam(name = "regionId", required = false) Integer regionId,
             @Parameter(description = "지역 상세 ID") @RequestParam(name = "regionDetailId", required = false) Integer regionDetailId,
             @Parameter(description = "검색 키워드") @RequestParam(name = "keyword", required = false) String keyword,
-            @Parameter(description = "정렬 기준 (MOST_LIKED, LATEST, OLDEST)", example = "LATEST") @RequestParam(name = "sortType", defaultValue = "LATEST") String sortType,
+            @Parameter(description = "정렬 기준 (MOST_LIKED, LATEST, OLDEST)", example = "LATEST") @RequestParam(name = "sortType", defaultValue = "LATEST") SortTypeEnum sortType,
             @Parameter(description = "페이지 번호", example = "0") @RequestParam(name = "page", defaultValue = "0") int page,
             @Parameter(description = "페이지 크기", example = "10") @RequestParam(name = "size", defaultValue = "10") int size) {
         return communityService.searchCommunities(userId, regionId, regionDetailId, keyword,
-                CommunitySortType.valueOf(sortType), page, size);
+                sortType, page, size);
     }
 }

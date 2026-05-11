@@ -1,6 +1,6 @@
-package com.kyungmin.backend.service_kyungmin_backend.domain.community.entity;
+package com.kyungmin.backend.service_kyungmin_backend.domain.community.enums;
 
-public enum CommunityMemberStatus {
+public enum MemberStatusEnum {
     PENDING, // 가입 신청 상태
     APPROVED, // 가입 승인 상태
     REJECTED, // 가입 거절 상태

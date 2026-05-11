@@ -5,8 +5,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMember;
-import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberRank;
-import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberStatus;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberRankEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberStatusEnum;
 
 public interface CommunityMemberRepository extends JpaRepository<CommunityMember, Integer> {
     // 커뮤니티 멤버 단건 조회
@@ -22,10 +22,10 @@ public interface CommunityMemberRepository extends JpaRepository<CommunityMember
     Page<CommunityMember> findByUserId(Integer userId, Pageable pageable);
 
     // 상태별 멤버 조회
-    Page<CommunityMember> findByCommunityIdAndStatus(Integer communityId, CommunityMemberStatus status, Pageable pageable);
+    Page<CommunityMember> findByCommunityIdAndStatus(Integer communityId, MemberStatusEnum status, Pageable pageable);
 
     // 권한별 멤버 조회
-    Page<CommunityMember> findByCommunityIdAndRank(Integer communityId, CommunityMemberRank rank, Pageable pageable);
+    Page<CommunityMember> findByCommunityIdAndRank(Integer communityId, MemberRankEnum rank, Pageable pageable);
 
     // 커뮤니티 멤버 수 조회
     long countByCommunityId(Integer communityId);

@@ -18,5 +18,6 @@ public class CommunityDTO {
     private String simpleIntroduce;
     private String introduce;
     private Long likeCount; // 좋아요 수
-    private boolean isLiked; // 현재 사용자가 좋아요를 눌렀는지 여부
+    private Long memberCount; //멤버 수
+    private boolean liked; // 현재 사용자가 좋아요를 눌렀는지 여부
 }

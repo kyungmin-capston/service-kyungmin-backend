@@ -4,7 +4,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunitySearchDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunitySortType;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.SortTypeEnum;
 
 public interface CommunityQueryRepository {
 
@@ -13,7 +13,7 @@ public interface CommunityQueryRepository {
             Integer regionId,
             Integer regionDetailId,
             String keyword,
-            CommunitySortType sortType,
+            SortTypeEnum sortType,
             Pageable pageable
     );
 }

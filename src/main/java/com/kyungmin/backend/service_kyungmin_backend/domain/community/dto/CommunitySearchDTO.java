@@ -17,5 +17,6 @@ public class CommunitySearchDTO {
     private String simpleIntroduce;
     private String introduce;
     private Long likeCount;
-    private Boolean isLiked;
+    private Long memberCount;
+    private Boolean liked;
 }

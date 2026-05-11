@@ -6,8 +6,8 @@ import org.springframework.stereotype.Service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityMemberCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMember;
-import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberRank;
-import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMemberStatus;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberRankEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberStatusEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityMemberRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
@@ -19,21 +19,20 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 @RequiredArgsConstructor
 public class CommunityMemberService {
-    CommunityRepository communityRepository;
-    UserRepository userRepository;
-    CommunityMemberRepository communityMemberRepository;
+    private final CommunityRepository communityRepository;
+    private final UserRepository userRepository;
+    private final CommunityMemberRepository communityMemberRepository;
 
     // 커뮤니티 가입
     public CommunityMember joinCommunity(CommunityMemberCreateDTO createDTO) {
-
         CommunityMember communityMember = new CommunityMember();
         communityMember.setCommunity(communityRepository.findById(createDTO.getCommunityId())
                 .orElseThrow(() -> new IllegalArgumentException("Community not found")));
         communityMember.setUser(userRepository.findById(createDTO.getUserId())
                 .orElseThrow(() -> new IllegalArgumentException("User not found")));
-        communityMember.setRank(CommunityMemberRank.MEMBER);
-        communityMember.setStatus(CommunityMemberStatus.PENDING);
-        return communityMember;
+        communityMember.setRank(MemberRankEnum.MEMBER);
+        communityMember.setStatus(MemberStatusEnum.PENDING);
+        return communityMemberRepository.save(communityMember);
     }
 
     // 커뮤니티 탈퇴
@@ -42,8 +41,8 @@ public class CommunityMemberService {
         if (communityMember == null) {
             throw new IllegalArgumentException("Community member not found");
         }
-        communityMember.setStatus(CommunityMemberStatus.LEFT);
-        communityMember.setRank(CommunityMemberRank.MEMBER);
+        communityMember.setStatus(MemberStatusEnum.LEFT);
+        communityMember.setRank(MemberRankEnum.MEMBER);
         communityMemberRepository.save(communityMember);
     }
 
@@ -53,7 +52,7 @@ public class CommunityMemberService {
         if (communityMember == null) {
             throw new IllegalArgumentException("Community member not found");
         }
-        communityMember.setStatus(CommunityMemberStatus.APPROVED);
+        communityMember.setStatus(MemberStatusEnum.APPROVED);
         communityMemberRepository.save(communityMember);
     }
 
@@ -63,7 +62,7 @@ public class CommunityMemberService {
         if (communityMember == null) {
             throw new IllegalArgumentException("Community member not found");
         }
-        communityMember.setStatus(CommunityMemberStatus.REJECTED);
+        communityMember.setStatus(MemberStatusEnum.REJECTED);
         communityMemberRepository.save(communityMember);
     }
 
@@ -73,14 +72,14 @@ public class CommunityMemberService {
         if (communityMember == null) {
             throw new IllegalArgumentException("Community member not found");
         }
-        communityMember.setStatus(CommunityMemberStatus.KICKED);
+        communityMember.setStatus(MemberStatusEnum.KICKED);
         communityMemberRepository.save(communityMember);
     }
     //커뮤니티 멤버 상태 변경
     public void changeMemberStatus(
             Integer communityId,
             Integer userId,
-            CommunityMemberStatus status) {
+            MemberStatusEnum status) {
         CommunityMember communityMember = communityMemberRepository.findByCommunityIdAndUserId(communityId, userId);
 
         if (communityMember == null) {
@@ -90,15 +89,15 @@ public class CommunityMemberService {
         communityMember.setStatus(status);
 
         // 필요한 경우 추가 처리
-        if (status == CommunityMemberStatus.LEFT) {
-            communityMember.setRank(CommunityMemberRank.MEMBER);
+        if (status == MemberStatusEnum.LEFT) {
+            communityMember.setRank(MemberRankEnum.MEMBER);
         }
 
         communityMemberRepository.save(communityMember);
     }
 
     // 커뮤니티 멤버 권한 변경
-    public void changeMemberRank(Integer communityId, Integer userId, CommunityMemberRank newRank) {
+    public void changeMemberRank(Integer communityId, Integer userId, MemberRankEnum newRank) {
         CommunityMember communityMember = communityMemberRepository.findByCommunityIdAndUserId(communityId, userId);
         if (communityMember == null) {
             throw new IllegalArgumentException("Community member not found");
@@ -109,13 +108,13 @@ public class CommunityMemberService {
 
     // 커뮤니티 승인된 멤버 리스트 조회
     public Page<CommunityMember> getApprovedCommunityMembers(Integer communityId, Pageable pageable) {
-        return communityMemberRepository.findByCommunityIdAndStatus(communityId, CommunityMemberStatus.APPROVED,
+        return communityMemberRepository.findByCommunityIdAndStatus(communityId, MemberStatusEnum.APPROVED,
                 pageable);
     }
 
     // 커뮤니티 가입대기 멤버 리스트 조회
     public Page<CommunityMember> getPendingCommunityMembers(Integer communityId, Pageable pageable) {
-        return communityMemberRepository.findByCommunityIdAndStatus(communityId, CommunityMemberStatus.PENDING,
+        return communityMemberRepository.findByCommunityIdAndStatus(communityId, MemberStatusEnum.PENDING,
                 pageable);
     }
 
