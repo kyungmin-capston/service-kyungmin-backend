@@ -19,7 +19,4 @@ public class UserPetDTO {
     private Integer petWeight;
     private String petImage;
     private String petAllergy;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
-    private LocalDateTime deletedAt;
 }
