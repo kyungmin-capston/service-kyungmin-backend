@@ -37,12 +37,27 @@ public class CommunityMemberService {
 
     // 커뮤니티 가입
     public CommunityMember joinCommunity(CommunityMemberCreateDTO createDTO) {
-        CommunityMember communityMember = new CommunityMember();
-        if (communityMemberRepository.findByCommunityIdAndUserId(createDTO.getCommunityId(),
-                createDTO.getUserId()) != null) {
-            throw new IllegalArgumentException("Community already has member");
+        CommunityMember existingMember = communityMemberRepository.findByCommunityIdAndUserId(
+                createDTO.getCommunityId(),
+                createDTO.getUserId());
+
+        // 이미 가입 중인 상태면 예외
+        if (existingMember != null
+                && existingMember.getStatus() != MemberStatusEnum.LEFT) {
+
+            throw new IllegalArgumentException(
+                    "Community already has member");
         }
 
+        // LEFT 상태면 재가입 처리
+        if (existingMember != null
+                && existingMember.getStatus() == MemberStatusEnum.LEFT) {
+
+            existingMember.setStatus(MemberStatusEnum.PENDING);
+            existingMember.setAppliedAt(LocalDateTime.now());
+            existingMember.setLeftAt(null);
+        }
+        CommunityMember communityMember = new CommunityMember();
         communityMember.setCommunity(communityRepository.findById(createDTO.getCommunityId())
                 .orElseThrow(() -> new IllegalArgumentException("Community not found")));
         communityMember.setUser(userRepository.findById(createDTO.getUserId())
