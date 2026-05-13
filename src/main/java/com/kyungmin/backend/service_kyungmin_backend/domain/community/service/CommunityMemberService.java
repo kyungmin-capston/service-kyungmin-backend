@@ -52,10 +52,10 @@ public class CommunityMemberService {
         // LEFT 상태면 재가입 처리
         if (existingMember != null
                 && existingMember.getStatus() == MemberStatusEnum.LEFT) {
-            existingMember.setRank(MemberRankEnum.MEMBER);
             existingMember.setStatus(MemberStatusEnum.PENDING);
             existingMember.setAppliedAt(LocalDateTime.now());
             existingMember.setLeftAt(null);
+            return communityMemberRepository.save(existingMember);
         }
         CommunityMember communityMember = new CommunityMember();
         communityMember.setCommunity(communityRepository.findById(createDTO.getCommunityId())
