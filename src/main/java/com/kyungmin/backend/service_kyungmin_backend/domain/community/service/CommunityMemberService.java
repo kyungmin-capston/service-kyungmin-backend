@@ -37,15 +37,23 @@ public class CommunityMemberService {
 
     // 커뮤니티 가입
     public CommunityMember joinCommunity(CommunityMemberCreateDTO createDTO) {
-        CommunityMember communityMember = new CommunityMember();
-        if (communityMemberRepository.findByCommunityIdAndUserId(createDTO.getCommunityId(),
-                createDTO.getUserId()) != null) {
+        Integer communityId = createDTO.getCommunityId();
+        Integer userId = createDTO.getUserId();
+
+        CommunityMember existing = communityMemberRepository.findByCommunityIdAndUserId(communityId, userId);
+        if (existing != null) {
+            if (existing.getStatus() == MemberStatusEnum.LEFT) {
+                existing.setStatus(MemberStatusEnum.PENDING);
+                existing.setAppliedAt(LocalDateTime.now());
+                return communityMemberRepository.save(existing);
+            }
             throw new IllegalArgumentException("Community already has member");
         }
 
-        communityMember.setCommunity(communityRepository.findById(createDTO.getCommunityId())
+        CommunityMember communityMember = new CommunityMember();
+        communityMember.setCommunity(communityRepository.findById(communityId)
                 .orElseThrow(() -> new IllegalArgumentException("Community not found")));
-        communityMember.setUser(userRepository.findById(createDTO.getUserId())
+        communityMember.setUser(userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found")));
         communityMember.setRank(MemberRankEnum.MEMBER);
         communityMember.setStatus(MemberStatusEnum.PENDING);
