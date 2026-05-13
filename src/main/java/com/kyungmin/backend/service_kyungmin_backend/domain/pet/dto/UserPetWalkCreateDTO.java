@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import jakarta.validation.constraints.NotNull;
@@ -27,4 +28,6 @@ public class UserPetWalkCreateDTO {
 
     @NotNull(message = "endAt는 필수입니다.")
     private LocalDateTime endAt;
+
+    private LocalDate walkDate;
 }

@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import lombok.AllArgsConstructor;
@@ -18,4 +19,5 @@ public class UserPetWalkDTO {
     private Integer averageSpeed;
     private LocalDateTime startAt;
     private LocalDateTime endAt;
+    private LocalDate walkDate;
 }
