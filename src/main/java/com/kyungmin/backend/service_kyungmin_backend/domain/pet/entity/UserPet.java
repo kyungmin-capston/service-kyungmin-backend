@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
@@ -39,7 +40,7 @@ public class UserPet {
     private String petName;
 
     @Column(name = "pet_birth")
-    private LocalDateTime petBirth;
+    private LocalDate petBirth;
 
     @Column(name = "pet_weight")
     private Integer petWeight;

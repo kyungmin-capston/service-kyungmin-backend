@@ -1,6 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -22,7 +22,7 @@ public class UserPetCreateDTO {
     @Size(max = 10, message = "petName은 10자 이하여야 합니다.")
     private String petName;
 
-    private LocalDateTime petBirth;
+    private LocalDate petBirth;
     private Integer petWeight;
     private String petImage;
     private String petAllergy;
