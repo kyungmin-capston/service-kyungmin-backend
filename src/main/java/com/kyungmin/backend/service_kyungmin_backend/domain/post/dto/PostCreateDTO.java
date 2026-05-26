@@ -1,5 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.dto;
 
+import java.util.List;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -26,4 +28,5 @@ public class PostCreateDTO {
     private String content;
 
     private String image;
+    private List<String> images;
 }
