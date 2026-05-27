@@ -1,6 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -20,7 +21,9 @@ public class PostDTO {
     private Integer userId;
     private String title;
     private String content;
+    /** 첫 번째 이미지 URL (하위 호환). {@link #images} 사용 권장 */
     private String image;
+    private List<String> images;
     private Integer viewCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

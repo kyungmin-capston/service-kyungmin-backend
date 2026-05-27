@@ -17,6 +17,8 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostMapp
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CommentRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostReactionRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.util.PostImageStorageUtil;
+import com.kyungmin.backend.service_kyungmin_backend.domain.storage.service.MinioStorageService;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
@@ -38,6 +40,7 @@ public class PostService {
     private final CommentMapper commentMapper;
     private final PostReactionRepository postReactionRepository;
     private final PostReactionMapper postReactionMapper;
+    private final MinioStorageService minioStorageService;
 
     // 게시글 생성
     public PostDTO createPost(PostCreateDTO request) {
@@ -47,10 +50,11 @@ public class PostService {
         post.setUser(userRepository.getReferenceById(request.getUserId()));
         post.setTitle(request.getTitle());
         post.setContent(request.getContent());
-        post.setImage(request.getImage());
+        post.setImage(PostImageStorageUtil.serialize(
+                PostImageStorageUtil.mergeRequestImages(request.getImages(), request.getImage())));
         post.setViewCount(0);
         Post savedPost = postRepository.save(post);
-        return postMapper.toResponse(savedPost);
+        return toPostDto(savedPost);
     }
 
     // 게시글 단건 조회
@@ -58,7 +62,7 @@ public class PostService {
         Post post = postRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
         post.increaseViewCount();
-        return postMapper.toResponse(post);
+        return toPostDto(post);
     }
 
     // 게시글 전체조회(조건 검색 포함)
@@ -75,7 +79,7 @@ public class PostService {
                 pageable);
 
         return new PostSearchResultDTO(
-                postsPage.map(postMapper::toResponse).getContent(),
+                postsPage.map(this::toPostDto).getContent(),
                 postsPage.getTotalElements()
                 );
     }
@@ -88,10 +92,16 @@ public class PostService {
         post.setCommunity(communityRepository.getReferenceById(request.getCommunityId()));
         post.setTitle(request.getTitle());
         post.setContent(request.getContent());
-        post.setImage(request.getImage());
+        List<String> previousKeys = PostImageStorageUtil.parse(post.getImage());
+        List<String> nextKeys = PostImageStorageUtil.mergeRequestImages(
+                request.getImages(), request.getImage());
+        previousKeys.stream()
+                .filter(key -> !nextKeys.contains(key))
+                .forEach(key -> minioStorageService.deleteObjectsIfStored(List.of(key)));
+        post.setImage(PostImageStorageUtil.serialize(nextKeys));
         post.onUpdate();
         Post updatedPost = postRepository.save(post);
-        return postMapper.toResponse(updatedPost);
+        return toPostDto(updatedPost);
     }
 
     // 게시글 삭제(soft delete)
@@ -99,7 +109,16 @@ public class PostService {
         Post post = postRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
 
+        minioStorageService.deleteObjectsIfStored(PostImageStorageUtil.parse(post.getImage()));
         post.onDelete();
+    }
+
+    private PostDTO toPostDto(Post post) {
+        PostDTO dto = postMapper.toResponse(post);
+        var resolved = minioStorageService.resolveImageUrls(PostImageStorageUtil.parse(dto.getImage()));
+        dto.setImages(resolved);
+        dto.setImage(resolved.isEmpty() ? null : resolved.get(0));
+        return dto;
     }
 
     private int normalizeLimit(Integer limit) {
