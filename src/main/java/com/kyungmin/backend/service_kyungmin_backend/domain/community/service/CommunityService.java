@@ -74,7 +74,7 @@ public class CommunityService {
                 CommunityMember communityMember = new CommunityMember();
                 communityMember.setCommunity(community);
                 communityMember.setUser(community.getCreator());
-                communityMember.setRank(MemberRankEnum.ADMIN); // 생성자는 ADMIN 권한 부여
+                communityMember.setRank(MemberRankEnum.OWNER); // 생성자는 소유자
                 communityMember.setStatus(MemberStatusEnum.APPROVED); // 생성자는 바로 ACTIVE 상태
                 communityMemberRepository.save(communityMember);
         }

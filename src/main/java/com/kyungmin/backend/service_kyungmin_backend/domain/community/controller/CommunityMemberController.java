@@ -91,16 +91,18 @@ public class CommunityMemberController {
     }
 
     // =========================
-    // 역할 변경 (OWNER / ADMIN / MEMBER)
+    // 역할 변경 (OWNER / ADMIN / USER)
     // =========================
-    @Operation(summary = "역할 변경", description = "(OWNER / ADMIN / MEMBER)")
+    @Operation(summary = "역할 변경", description = "(OWNER / ADMIN / USER)")
     @PatchMapping("/{communityId}/members/{userId}/rank")
     public ResponseEntity<Void> changeRank(
             @Parameter(description = "커뮤니티ID") @PathVariable("communityId") Integer communityId,
             @Parameter(description = "대상 유저ID") @PathVariable("userId") Integer userId,
+            @Parameter(description = "요청자 유저ID") @RequestParam("requesterUserId") Integer requesterUserId,
             @RequestParam("rank") MemberRankEnum rank) {
         communityMemberService.changeMemberRank(
                 communityId,
+                requesterUserId,
                 userId,
                 rank);
 
