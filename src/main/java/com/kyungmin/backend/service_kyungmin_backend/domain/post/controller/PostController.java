@@ -3,6 +3,10 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.post.controller;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -120,5 +124,14 @@ public class PostController {
             @Valid @RequestBody PostReactionUpsertDTO request
     ) {
         return postService.upsertPostReaction(id, request);
+    }
+    // 3일간 인기 게시글 조회
+    @GetMapping("/popular")
+    @Operation(summary = "3일간 인기 게시글 조회", description = "최근 3일간 생성된 게시글 중 좋아요 수 기준으로 인기 게시글을 조회합니다.")
+    @ApiResponse(responseCode = "200", description = "인기 게시글 목록 반환",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = PostLikeDescListDTO.class))))
+    public List<PostLikeDescListDTO> getPopularPosts(@Parameter(description = "조회 개수", example = "10") @RequestParam(name = "limit", defaultValue = "10") Integer limit,
+                                                   @Parameter(description = "조회 시작 위치", example = "0") @RequestParam(name = "offset", defaultValue = "0") Integer offset) {
+        return postService.getPopularPosts(limit, offset);
     }
 }

@@ -15,6 +15,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Post;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.PostReaction;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.mapper.PostMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.type.PostReactionType;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CommentRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostReactionRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.util.PostImageStorageUtil;
@@ -24,6 +25,8 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.User
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -207,7 +210,7 @@ public class PostService {
 
         comment.onDelete();
     }
-
+    
     public PostReactionDTO upsertPostReaction(int postId, PostReactionUpsertDTO request) {
         Post post = postRepository.findByIdAndDeletedAtIsNull(postId)
                 .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
@@ -222,5 +225,25 @@ public class PostService {
 
         PostReaction saved = postReactionRepository.save(reaction);
         return postReactionMapper.toResponse(saved);
+    }
+    //3일간 인기 게시글 조회
+    public List<PostLikeDescListDTO> getPopularPosts(int limit, int offset) {
+        LocalDateTime threeDaysAgo = LocalDateTime.now(ZoneOffset.UTC).minusDays(3);
+        int page = offset / limit;
+        Pageable pageable = PageRequest.of(page, limit);
+
+        return postRepository.findPopularPostsWithReactionCount(threeDaysAgo, pageable)
+                .stream()
+                .map(post -> {
+                    PostLikeDescListDTO dto = new PostLikeDescListDTO();
+                    dto.setId(post.getId());
+                    dto.setTitle(post.getTitle());
+                    dto.setNickname(post.getUser().getUserNickname());
+                    dto.setViewCount(post.getViewCount());
+                    dto.setLikeCount(postReactionRepository.countByPostIdAndType(post.getId(), PostReactionType.LIKE));
+                    System.out.println("##########################"+dto+"#####");
+                    return dto;
+                })
+                .collect(Collectors.toList());
     }
 }

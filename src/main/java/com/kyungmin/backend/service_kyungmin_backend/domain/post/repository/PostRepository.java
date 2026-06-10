@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -21,4 +22,8 @@ public interface PostRepository extends JpaRepository<Post, Integer>, PostCustom
     // 유저별 게시글 조회
     Page<Post> findByUser_IdAndDeletedAtIsNull(Integer userId, Pageable pageable);
 
+    // 3일간 인기 게시글 조회 (PostReaction 카운트와 함께)
+    Page<Post> findPopularPostsWithReactionCount(LocalDateTime threeDaysAgo, Pageable pageable);
+
+    
 }

@@ -1,5 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.repository;
 
+import java.time.LocalDateTime;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -12,4 +14,7 @@ public interface PostCustomRepository {
             Integer userId,
             String searchValue,
             Pageable pageable);
+
+    // 3일간 인기 게시글 조회 (PostReaction 카운트와 함께)
+    Page<Post> findPopularPostsWithReactionCount(LocalDateTime threeDaysAgo, Pageable pageable);
 }
