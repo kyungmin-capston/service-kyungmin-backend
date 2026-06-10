@@ -22,7 +22,12 @@ import lombok.RequiredArgsConstructor;
 public class UserPetController {
 
     private final UserPetService userPetService;
-
+    // 반려동물 단건 조회
+    @GetMapping("/{petId}")
+    @Operation(summary = "반려동물 단건 조회", description = "반려동물 단건을 조회합니다.")
+    public UserPetDTO getPet(@PathVariable("petId") Integer petId) {
+        return userPetService.getPetDetail(petId);
+    }
     // 반려동물 등록
     @PostMapping
     @Operation(summary = "반려동물 등록", description = "반려동물을 등록합니다.")
