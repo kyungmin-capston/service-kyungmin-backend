@@ -48,6 +48,7 @@ public class UserPetService {
         pet.setPetBirth(userPetCreateDTO.getPetBirth());
         pet.setPetImage(userPetCreateDTO.getPetImage());
         pet.setPetWeight(userPetCreateDTO.getPetWeight());
+        pet.setPetAllergy(userPetCreateDTO.getPetAllergy());
         userPetRepository.save(pet);
 
         return userPetMapper.toResponse(pet);
