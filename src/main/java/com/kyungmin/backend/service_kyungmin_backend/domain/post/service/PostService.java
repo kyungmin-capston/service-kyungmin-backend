@@ -241,7 +241,6 @@ public class PostService {
                     dto.setNickname(post.getUser().getUserNickname());
                     dto.setViewCount(post.getViewCount());
                     dto.setLikeCount(postReactionRepository.countByPostIdAndType(post.getId(), PostReactionType.LIKE));
-                    System.out.println("##########################"+dto+"#####");
                     return dto;
                 })
                 .collect(Collectors.toList());
