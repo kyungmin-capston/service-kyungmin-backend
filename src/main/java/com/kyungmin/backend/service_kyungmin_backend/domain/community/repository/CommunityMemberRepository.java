@@ -1,5 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.repository;
 
+import java.util.Optional;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -27,7 +29,13 @@ public interface CommunityMemberRepository extends JpaRepository<CommunityMember
     // 권한별 멤버 조회
     Page<CommunityMember> findByCommunityIdAndRank(Integer communityId, MemberRankEnum rank, Pageable pageable);
 
+    /** 승인된 멤버 중 특정 역할 1명 (소유권 이전 여부 판별용) */
+    Optional<CommunityMember> findFirstByCommunityIdAndRankAndStatus(
+            Integer communityId,
+            MemberRankEnum rank,
+            MemberStatusEnum status);
+
     // 커뮤니티 멤버 수 조회
     long countByCommunityId(Integer communityId);
-    
+
 }

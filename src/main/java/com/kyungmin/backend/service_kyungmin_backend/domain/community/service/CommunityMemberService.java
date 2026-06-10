@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.dto.CommunityMemberCreateDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.Community;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMember;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberRankEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberStatusEnum;
@@ -71,6 +72,10 @@ public class CommunityMemberService {
     // 커뮤니티 탈퇴
     public CommunityMember leaveCommunity(Integer communityId, Integer userId) {
         CommunityMember member = getMemberOrThrow(communityId, userId);
+        if (member.getRank() == MemberRankEnum.OWNER) {
+            throw new IllegalArgumentException(
+                    "Owner cannot leave the community. Transfer ownership first.");
+        }
         member.leave();
         return member;
     }
@@ -97,13 +102,81 @@ public class CommunityMemberService {
     }
 
     // 커뮤니티 멤버 권한 변경
-    public void changeMemberRank(Integer communityId, Integer userId, MemberRankEnum newRank) {
-        CommunityMember communityMember = communityMemberRepository.findByCommunityIdAndUserId(communityId, userId);
-        if (communityMember == null) {
-            throw new IllegalArgumentException("Community member not found");
+    public void changeMemberRank(
+            Integer communityId,
+            Integer requesterUserId,
+            Integer targetUserId,
+            MemberRankEnum newRank) {
+        CommunityMember requester = getMemberOrThrow(communityId, requesterUserId);
+        CommunityMember target = getMemberOrThrow(communityId, targetUserId);
+
+        if (target.getStatus() != MemberStatusEnum.APPROVED) {
+            throw new IllegalArgumentException("Only approved members can have their rank changed");
         }
-        communityMember.setRank(newRank);
-        communityMemberRepository.save(communityMember);
+
+        if (newRank == MemberRankEnum.OWNER) {
+            transferOwnership(communityId, requester, target);
+            return;
+        }
+
+        if (target.getRank() == MemberRankEnum.OWNER) {
+            throw new IllegalArgumentException(
+                    "Owner rank cannot be changed directly. Transfer ownership instead.");
+        }
+
+        if (newRank == MemberRankEnum.ADMIN && requester.getRank() != MemberRankEnum.OWNER) {
+            throw new IllegalArgumentException("Only the owner can assign admin role");
+        }
+
+        target.setRank(newRank);
+        communityMemberRepository.save(target);
+    }
+
+    /** 소유권 이전: 모임당 1회, 현재 소유자만 가능 (이전 여부 = 현재 소유자 ≠ 모임 생성자) */
+    private void transferOwnership(
+            Integer communityId,
+            CommunityMember requester,
+            CommunityMember newOwner) {
+        if (requester.getRank() != MemberRankEnum.OWNER) {
+            throw new IllegalArgumentException("Only the current owner can transfer ownership");
+        }
+        if (requester.getUser().getId().equals(newOwner.getUser().getId())) {
+            throw new IllegalArgumentException("Cannot transfer ownership to yourself");
+        }
+
+        Community community = communityRepository.findById(communityId)
+                .orElseThrow(() -> new IllegalArgumentException("Community not found"));
+
+        if (hasOwnershipBeenTransferred(communityId, community)) {
+            throw new IllegalArgumentException(
+                    "Ownership has already been transferred in this community");
+        }
+
+        // 이전 소유자(요청자) → MEMBER
+        requester.setRank(MemberRankEnum.MEMBER);
+        communityMemberRepository.save(requester);
+
+        newOwner.setRank(MemberRankEnum.OWNER);
+        communityMemberRepository.save(newOwner);
+    }
+
+    /**
+     * 이 모임(communityId)에서만 판별 — 다른 모임의 소유 여부와 무관.
+     * 승인된 현재 소유자가 이 모임의 생성자가 아니면 이미 1회 이전된 상태.
+     */
+    private boolean hasOwnershipBeenTransferred(Integer communityId, Community community) {
+        if (community.getCreator() == null) {
+            return false;
+        }
+        Integer creatorId = community.getCreator().getId();
+
+        return communityMemberRepository
+                .findFirstByCommunityIdAndRankAndStatus(
+                        communityId,
+                        MemberRankEnum.OWNER,
+                        MemberStatusEnum.APPROVED)
+                .map(owner -> !creatorId.equals(owner.getUser().getId()))
+                .orElse(false);
     }
 
     // 상태별 멤버리스트 조회

@@ -135,7 +135,23 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
                                 .exists();
         }
 
-        // 내역할
+        /**
+         * 이 모임(community.id) 안에서만 판별 — 타 모임과 무관.
+         * 승인된 소유자가 이 모임 생성자가 아니면 이미 소유권 이전이 있었음.
+         */
+        private Expression<Boolean> ownershipTransferred() {
+                return Expressions.asBoolean(
+                                JPAExpressions.selectOne()
+                                                .from(communityMember)
+                                                .where(
+                                                                communityMember.community.id.eq(community.id),
+                                                                communityMember.rank.eq(MemberRankEnum.OWNER),
+                                                                communityMember.status.eq(MemberStatusEnum.APPROVED),
+                                                                community.creator.isNotNull(),
+                                                                communityMember.user.id.ne(community.creator.id))
+                                                .exists());
+        }
+
         private Expression<MemberRankEnum> myRank(Integer userId) {
 
                 if (userId == null) {
@@ -147,7 +163,8 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
                                 .from(communityMember)
                                 .where(
                                                 communityMember.community.id.eq(community.id),
-                                                communityMember.user.id.eq(userId));
+                                                communityMember.user.id.eq(userId),
+                                                communityMember.status.eq(MemberStatusEnum.APPROVED));
         }
 
         // 정렬 로직
@@ -232,7 +249,11 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
 
                                                 ExpressionUtils.as(
                                                                 myRank(userId),
-                                                                "myRank")))
+                                                                "myRank"),
+
+                                                ExpressionUtils.as(
+                                                                ownershipTransferred(),
+                                                                "ownershipTransferred")))
                                 .from(community)
                                 .where(
                                                 community.id.eq(communityId),
