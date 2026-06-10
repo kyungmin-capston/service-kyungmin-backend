@@ -53,14 +53,7 @@ public class PostRepositoryImpl implements PostCustomRepository {
                 .otherwise(0)
                 .sum();
 
-        NumberExpression<Integer> dislikeScore = new CaseBuilder()
-                .when(postReaction.type.eq(PostReactionType.DISLIKE)).then(1)
-                .otherwise(0)
-                .sum();
-
-        NumberExpression<Integer> popularityScore = likeScore.subtract(dislikeScore);
-
-        // Step 1: Get popular post IDs ordered by like-dislike score
+        // Step 1: Get popular post IDs ordered by like count only
         List<Integer> popularPostIds = queryFactory
                 .select(post.id)
                 .from(post)
@@ -70,7 +63,7 @@ public class PostRepositoryImpl implements PostCustomRepository {
                     post.deletedAt.isNull()
                 )
                 .groupBy(post.id)
-                .orderBy(popularityScore.desc())
+                .orderBy(likeScore.desc())
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
                 .fetch();
