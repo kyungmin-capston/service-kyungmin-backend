@@ -10,6 +10,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class UserPetMyListDTO {
+    private Integer id;
     private Integer userId;
     private String petName;
     private String petImage;
