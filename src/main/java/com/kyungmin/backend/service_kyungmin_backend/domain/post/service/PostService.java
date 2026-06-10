@@ -79,6 +79,7 @@ public class PostService {
                 criteria.getCategoryId(),
                 criteria.getUserId(),
                 criteria.getSearchValue(),
+                criteria.getSortType(),
                 pageable);
 
         return new PostSearchResultDTO(
@@ -115,12 +116,14 @@ public class PostService {
         minioStorageService.deleteObjectsIfStored(PostImageStorageUtil.parse(post.getImage()));
         post.onDelete();
     }
-
+    // 게시글 전체조회(검색 조건 포함)
+     // 기본값: limit=10, offset=0
     private PostDTO toPostDto(Post post) {
         PostDTO dto = postMapper.toResponse(post);
         var resolved = minioStorageService.resolveImageUrls(PostImageStorageUtil.parse(dto.getImage()));
         dto.setImages(resolved);
         dto.setImage(resolved.isEmpty() ? null : resolved.get(0));
+        dto.setLikeCount(postReactionRepository.countByPostIdAndType(post.getId(), PostReactionType.LIKE));
         return dto;
     }
 

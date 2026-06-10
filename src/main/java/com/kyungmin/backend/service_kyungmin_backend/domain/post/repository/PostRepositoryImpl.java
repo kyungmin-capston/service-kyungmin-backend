@@ -9,10 +9,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
+import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.NumberExpression;
 import com.querydsl.jpa.impl.JPAQueryFactory;
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.SortTypeEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.Post;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.QPost;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.entity.QPostReaction;
@@ -34,8 +36,10 @@ public class PostRepositoryImpl implements PostCustomRepository {
             Integer categoryId,
             Integer userId,
             String searchValue,
+            SortTypeEnum sortType,
             Pageable pageable) {
         return searchPosts(
+                sortType,
                 pageable,
                 post.deletedAt.isNull(),
                 communityIdEq(communityId),
@@ -99,13 +103,41 @@ public class PostRepositoryImpl implements PostCustomRepository {
         return new PageImpl<>(orderedContent, pageable, total);
     }
 
-    private Page<Post> searchPosts(Pageable pageable, BooleanExpression... conditions) {
-        List<Post> content = queryFactory
-                .selectFrom(post)
-                .where(conditions)
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+    private Page<Post> searchPosts(SortTypeEnum sortType, Pageable pageable, BooleanExpression... conditions) {
+        if (sortType == null) {
+            sortType = SortTypeEnum.LATEST;
+        }
+
+        List<Post> content;
+        if (sortType == SortTypeEnum.MOST_LIKED) {
+            QPostReaction postReaction = QPostReaction.postReaction;
+            NumberExpression<Integer> likeCount = new CaseBuilder()
+                    .when(postReaction.type.eq(PostReactionType.LIKE)).then(1)
+                    .otherwise(0)
+                    .sum();
+
+            content = queryFactory
+                    .selectFrom(post)
+                    .leftJoin(postReaction).on(postReaction.post.id.eq(post.id))
+                    .where(conditions)
+                    .groupBy(post.id)
+                    .orderBy(likeCount.desc(), post.createdAt.desc())
+                    .offset(pageable.getOffset())
+                    .limit(pageable.getPageSize())
+                    .fetch();
+        } else {
+            OrderSpecifier<?> orderSpecifier = sortType == SortTypeEnum.OLDEST
+                    ? post.createdAt.asc()
+                    : post.createdAt.desc();
+
+            content = queryFactory
+                    .selectFrom(post)
+                    .where(conditions)
+                    .orderBy(orderSpecifier)
+                    .offset(pageable.getOffset())
+                    .limit(pageable.getPageSize())
+                    .fetch();
+        }
 
         long total = queryFactory
                 .select(post.count())

@@ -25,6 +25,7 @@ public class PostDTO {
     private String image;
     private List<String> images;
     private Integer viewCount;
+    private Integer likeCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime deletedAt;

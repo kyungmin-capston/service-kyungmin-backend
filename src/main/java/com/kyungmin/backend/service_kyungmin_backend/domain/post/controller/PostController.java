@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.controller;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.SortTypeEnum;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -40,6 +41,7 @@ public class PostController {
             @Parameter(description = "카테고리 ID", example = "2") @RequestParam(name = "categoryId", required = false) Integer categoryId,
             @Parameter(description = "작성자 사용자 ID", example = "3") @RequestParam(name = "userId", required = false) Integer userId,
             @Parameter(description = "검색어(제목/내용 LIKE 검색)", example = "강아지") @RequestParam(name = "searchValue", required = false) String searchValue,
+            @Parameter(description = "정렬 방식(LATEST, OLDEST, MOST_LIKED)", example = "MOST_LIKED") @RequestParam(name = "sortType", defaultValue = "LATEST") SortTypeEnum sortType,
             @Parameter(description = "조회 개수", example = "10") @RequestParam(name = "limit", defaultValue = "10") Integer limit,
             @Parameter(description = "조회 시작 위치", example = "0") @RequestParam(name = "offset", defaultValue = "0") Integer offset) {
         PostSearchCriteriaDTO criteria = new PostSearchCriteriaDTO();
@@ -47,6 +49,7 @@ public class PostController {
         criteria.setCategoryId(categoryId);
         criteria.setUserId(userId);
         criteria.setSearchValue(searchValue);
+        criteria.setSortType(sortType);
         criteria.setLimit(limit);
         criteria.setOffset(offset);
         return postService.getPosts(criteria);
