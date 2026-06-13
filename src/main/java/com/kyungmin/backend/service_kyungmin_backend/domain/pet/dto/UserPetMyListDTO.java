@@ -1,5 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto;
 
+import java.time.LocalDate;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -13,5 +15,7 @@ public class UserPetMyListDTO {
     private Integer id;
     private Integer userId;
     private String petName;
+    private LocalDate petBirth;
     private String petImage;
+    private String petAllergy;
 }

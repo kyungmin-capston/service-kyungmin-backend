@@ -61,6 +61,7 @@ public class UserPetService {
         pet.setPetName(userPetUpdateDto.getPetName());
         pet.setPetBirth(userPetUpdateDto.getPetBirth());
         pet.setPetImage(userPetUpdateDto.getPetImage());
+        pet.setPetWeight(userPetUpdateDto.getPetWeight());
         pet.setPetAllergy(userPetUpdateDto.getPetAllergy());
         pet.setUpdatedAt(LocalDateTime.now());
 
