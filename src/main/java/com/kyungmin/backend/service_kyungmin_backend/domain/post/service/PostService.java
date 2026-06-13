@@ -57,15 +57,15 @@ public class PostService {
                 PostImageStorageUtil.mergeRequestImages(request.getImages(), request.getImage())));
         post.setViewCount(0);
         Post savedPost = postRepository.save(post);
-        return toPostDto(savedPost);
+        return toPostDto(savedPost, null);
     }
 
     // 게시글 단건 조회
-    public PostDTO getPostById(int id) {
+    public PostDTO getPostById(int id, Integer userId) {
         Post post = postRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
         post.increaseViewCount();
-        return toPostDto(post);
+        return toPostDto(post, userId);
     }
 
     // 게시글 전체조회(조건 검색 포함)
@@ -83,7 +83,7 @@ public class PostService {
                 pageable);
 
         return new PostSearchResultDTO(
-                postsPage.map(this::toPostDto).getContent(),
+                postsPage.map(post -> toPostDto(post, null)).getContent(),
                 postsPage.getTotalElements()
                 );
     }
@@ -105,7 +105,7 @@ public class PostService {
         post.setImage(PostImageStorageUtil.serialize(nextKeys));
         post.onUpdate();
         Post updatedPost = postRepository.save(post);
-        return toPostDto(updatedPost);
+        return toPostDto(updatedPost, null);
     }
 
     // 게시글 삭제(soft delete)
@@ -118,12 +118,19 @@ public class PostService {
     }
     // 게시글 전체조회(검색 조건 포함)
      // 기본값: limit=10, offset=0
-    private PostDTO toPostDto(Post post) {
+    private PostDTO toPostDto(Post post, Integer userId) {
         PostDTO dto = postMapper.toResponse(post);
         var resolved = minioStorageService.resolveImageUrls(PostImageStorageUtil.parse(dto.getImage()));
         dto.setImages(resolved);
         dto.setImage(resolved.isEmpty() ? null : resolved.get(0));
         dto.setLikeCount(postReactionRepository.countByPostIdAndType(post.getId(), PostReactionType.LIKE));
+        dto.setDislikeCount(postReactionRepository.countByPostIdAndType(post.getId(), PostReactionType.DISLIKE));
+        if (userId != null) {
+            postReactionRepository.findByPostIdAndUserId(post.getId(), userId)
+                    .ifPresentOrElse(
+                            reaction -> dto.setMyReactionType(reaction.getType()),
+                            () -> dto.setMyReactionType(null));
+        }
         return dto;
     }
 

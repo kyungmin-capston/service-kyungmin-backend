@@ -3,6 +3,8 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.post.dto;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.post.type.PostReactionType;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -26,6 +28,9 @@ public class PostDTO {
     private List<String> images;
     private Integer viewCount;
     private Integer likeCount;
+    private Integer dislikeCount;
+    /** 요청 userId 기준 현재 사용자 반응 (없으면 null) */
+    private PostReactionType myReactionType;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime deletedAt;

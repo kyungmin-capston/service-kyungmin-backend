@@ -59,8 +59,9 @@ public class PostController {
     @GetMapping("/{id}")
     @Operation(summary = "게시글 단건 조회", description = "게시글 ID로 단건 조회합니다.")
     public PostDTO getPost(
-            @Parameter(description = "게시글 ID", example = "1") @PathVariable("id") Integer id) {
-        return postService.getPostById(id);
+            @Parameter(description = "게시글 ID", example = "1") @PathVariable("id") Integer id,
+            @Parameter(description = "현재 사용자 ID (내 반응 조회용)", example = "3") @RequestParam(name = "userId", required = false) Integer userId) {
+        return postService.getPostById(id, userId);
     }
 
     // 게시글 수정
