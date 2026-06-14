@@ -28,6 +28,7 @@ dependencies {
 	// DB
 	runtimeOnly 'com.h2database:h2'
 	implementation 'org.postgresql:postgresql:42.7.10'
+	implementation 'org.hibernate.common:hibernate-commons-annotations:7.0.3.Final'
 
 	// Lombok
 	compileOnly 'org.projectlombok:lombok'
