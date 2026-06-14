@@ -11,6 +11,7 @@ public interface CommunityMapper {
 
     @Mapping(target = "regionId", source = "region.id")
     @Mapping(target = "regionDetailId", source = "regionDetail.id")
+    @Mapping(target = "imageUrl", source = "imgURL")
     @Mapping(target = "likeCount", ignore = true)
     @Mapping(target = "memberCount", ignore = true)
     @Mapping(target = "liked", ignore = true)

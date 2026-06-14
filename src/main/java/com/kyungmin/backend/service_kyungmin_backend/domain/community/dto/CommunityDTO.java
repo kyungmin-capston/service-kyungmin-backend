@@ -20,4 +20,5 @@ public class CommunityDTO {
     private Long likeCount; // 좋아요 수
     private Long memberCount; //멤버 수
     private boolean liked; // 현재 사용자가 좋아요를 눌렀는지 여부
+    private String imageUrl; // MinIO objectKey 또는 URL
 }

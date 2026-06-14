@@ -93,6 +93,9 @@ public class CommunityService {
                 if (request.getRegionDetailId() != null) {
                         community.setRegionDetail(findRegionDetail(request.getRegionDetailId()));
                 }
+                if (request.getImageUrl() != null && !request.getImageUrl().isBlank()) {
+                        community.setImgURL(request.getImageUrl().trim());
+                }
                 community.setCreator(findUser(request.getUserId()));
                 communityRepository.save(community);
                 addCreatorAsAdminMember(community);
@@ -108,6 +111,12 @@ public class CommunityService {
                 community.setRegion(findRegion(request.getRegionId()));
                 if (request.getRegionDetailId() != null) {
                         community.setRegionDetail(findRegionDetail(request.getRegionDetailId()));
+                } else {
+                        community.setRegionDetail(null);
+                }
+                if (request.getImageUrl() != null) {
+                        String trimmed = request.getImageUrl().trim();
+                        community.setImgURL(trimmed.isEmpty() ? null : trimmed);
                 }
                 communityRepository.save(community);
                 return communityMapper.toResponse(community);
