@@ -129,6 +129,15 @@ public class PostController {
     ) {
         return postService.upsertPostReaction(id, request);
     }
+
+    @DeleteMapping("/{id}/reactions")
+    @Operation(summary = "게시글 반응 취소", description = "게시글에 등록한 LIKE/DISLIKE 반응을 삭제합니다.")
+    public void deleteReaction(
+            @Parameter(description = "게시글 ID", example = "1") @PathVariable("id") Integer id,
+            @Parameter(description = "사용자 ID", example = "3") @RequestParam(name = "userId") Integer userId
+    ) {
+        postService.deletePostReaction(id, userId);
+    }
     // 3일간 인기 게시글 조회
     @GetMapping("/popular")
     @Operation(summary = "3일간 인기 게시글 조회", description = "최근 3일간 생성된 게시글 중 좋아요 수 기준으로 인기 게시글을 조회합니다.")

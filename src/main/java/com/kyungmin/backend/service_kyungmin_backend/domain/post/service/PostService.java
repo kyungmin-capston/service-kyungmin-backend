@@ -236,6 +236,13 @@ public class PostService {
         PostReaction saved = postReactionRepository.save(reaction);
         return postReactionMapper.toResponse(saved);
     }
+
+    public void deletePostReaction(int postId, int userId) {
+        postRepository.findByIdAndDeletedAtIsNull(postId)
+                .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
+        postReactionRepository.findByPostIdAndUserId(postId, userId)
+                .ifPresent(postReactionRepository::delete);
+    }
     //3일간 인기 게시글 조회
     public List<PostLikeDescListDTO> getPopularPosts(int limit, int offset) {
         LocalDateTime threeDaysAgo = LocalDateTime.now(ZoneOffset.UTC).minusDays(100);
