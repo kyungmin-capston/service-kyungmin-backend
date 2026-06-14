@@ -245,7 +245,7 @@ public class PostService {
     }
     //3일간 인기 게시글 조회
     public List<PostLikeDescListDTO> getPopularPosts(int limit, int offset) {
-        LocalDateTime threeDaysAgo = LocalDateTime.now(ZoneOffset.UTC).minusDays(100);
+        LocalDateTime threeDaysAgo = LocalDateTime.now(ZoneOffset.UTC).minusDays(3);
         int page = offset / limit;
         Pageable pageable = PageRequest.of(page, limit);
 
