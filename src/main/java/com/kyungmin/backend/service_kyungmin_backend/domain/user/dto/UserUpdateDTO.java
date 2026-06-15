@@ -6,11 +6,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.validation.ValidPassword;
+
 @Setter
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
 public class UserUpdateDTO {
+    @ValidPassword
     private String userPassword;
     private String userNickname;
     @Size(max = 20, message = "region은 20자 이하여야 합니다.")

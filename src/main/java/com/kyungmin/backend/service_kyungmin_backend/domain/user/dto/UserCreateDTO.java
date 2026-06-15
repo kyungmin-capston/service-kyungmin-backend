@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.validation.ValidPassword;
+
 @Setter
 @Getter
 @NoArgsConstructor
@@ -16,6 +18,7 @@ public class UserCreateDTO {
     private String userName;
 
     @NotBlank(message = "userPassword는 필수입니다.")
+    @ValidPassword
     private String userPassword;
 
     @NotBlank(message = "userNickname은 필수입니다.")
