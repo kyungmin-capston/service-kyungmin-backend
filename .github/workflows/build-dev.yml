@@ -1,0 +1,15 @@
+name: Discord Push Notify
+
+on:
+  push:
+    branches:
+      - dev
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord notification
+        uses: kyungmin-capston/module-notification@v1.0.1
+        with:
+          username: service-kyungmin-backend Push
