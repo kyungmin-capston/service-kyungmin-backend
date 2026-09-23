@@ -15,3 +15,17 @@ output "host_security_group_id" {
 output "backend_ecr_repository_url" {
   value = module.backend_service.ecr_repository_url
 }
+
+output "images_bucket_name" {
+  value = aws_s3_bucket.images.bucket
+}
+
+output "backend_app_access_key_id" {
+  value = aws_iam_access_key.backend_app.id
+}
+
+# 확인: terraform output -raw backend_app_secret_access_key
+output "backend_app_secret_access_key" {
+  value     = aws_iam_access_key.backend_app.secret
+  sensitive = true
+}
