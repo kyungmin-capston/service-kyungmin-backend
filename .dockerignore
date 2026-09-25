@@ -1,10 +1,3 @@
-.git
-.github
-.gradle
-.idea
-.vscode
-build
-out
-bin
-infra
-*.md
+# 이미지에는 빌드된 jar만 들어간다
+*
+!build/libs/app.jar

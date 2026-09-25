@@ -27,6 +27,24 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v4
 
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # ~/.gradle(의존성, wrapper) 캐시. 기본값은 default 브랜치(main)에서만 캐시를 저장하므로 dev에서도 저장하도록 켠다.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      # 테스트는 로컬 Postgres가 필요해서 제외
+      - name: Build jar
+        run: |
+          chmod +x gradlew
+          ./gradlew bootJar -x test
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -38,29 +56,24 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
       # ECR lifecycle policy는 v* 태그만 개수 제한을 걸기 때문에, dev 이미지는 커밋마다 새 태그를 쌓지 않고
       # "dev" 태그 하나를 덮어쓴다(밀려난 이전 이미지는 untagged가 되어 7일 뒤 자동 만료).
       # 배포는 태그가 아니라 digest로 해서 정확히 이번 빌드 이미지가 올라가도록 한다.
       - name: Build & push image
         id: build-image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          push: true
-          tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.APP_SERVICE }}:${{ env.APP_ENVIRONMENT }}
-          labels: org.opencontainers.image.revision=${{ github.sha }}
-          provenance: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+        env:
+          REPO: ${{ steps.login-ecr.outputs.registry }}/${{ env.APP_SERVICE }}
+        run: |
+          docker build -f docker/Dockerfile \
+            --label org.opencontainers.image.revision=$GITHUB_SHA \
+            -t $REPO:$APP_ENVIRONMENT .
+          docker push $REPO:$APP_ENVIRONMENT
+          echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' $REPO:$APP_ENVIRONMENT)" >> $GITHUB_OUTPUT
 
       - name: Deploy via SSM (blue-green)
         env:
           HOST_INSTANCE_ID: ${{ vars.HOST_INSTANCE_ID }}
-          IMAGE: ${{ steps.login-ecr.outputs.registry }}/${{ env.APP_SERVICE }}@${{ steps.build-image.outputs.digest }}
+          IMAGE: ${{ steps.build-image.outputs.image }}
           # 호스트 컨테이너에 --env-file로 넘길 런타임 설정 (DB, S3 등). KEY=VALUE 한 줄씩.
           BACKEND_ENV: ${{ secrets.BACKEND_ENV }}
         run: |

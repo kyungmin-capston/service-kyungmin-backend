@@ -59,6 +59,11 @@ dependencies {
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 }
 
+// Dockerfile이 고정된 이름으로 복사할 수 있도록 (build/libs/app.jar)
+tasks.named('bootJar') {
+	archiveFileName = 'app.jar'
+}
+
 tasks.named('test') {
 	useJUnitPlatform()
 }
