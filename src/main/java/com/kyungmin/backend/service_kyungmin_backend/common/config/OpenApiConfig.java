@@ -13,7 +13,7 @@ public class OpenApiConfig {
     public OpenAPI openAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("경민대 캡스톤 API")
+                        .title("경민대 캡스톤 개발서버 API")
                         .version("v1")
                         .description("경민대 캡스톤 백엔드 API 문서"));
     }
