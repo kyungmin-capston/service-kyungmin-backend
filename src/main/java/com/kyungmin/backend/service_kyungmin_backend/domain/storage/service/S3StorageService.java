@@ -3,36 +3,33 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.storage.service;
 import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.kyungmin.backend.service_kyungmin_backend.config.MinioProperties;
+import com.kyungmin.backend.service_kyungmin_backend.config.S3Properties;
 import com.kyungmin.backend.service_kyungmin_backend.domain.storage.dto.ImageUploadResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.storage.dto.StoredObjectDTO;
 
-import io.minio.BucketExistsArgs;
-import io.minio.GetObjectArgs;
-import io.minio.GetPresignedObjectUrlArgs;
-import io.minio.MakeBucketArgs;
-import io.minio.MinioClient;
-import io.minio.PutObjectArgs;
-import io.minio.RemoveObjectArgs;
-import io.minio.http.Method;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Service
 @RequiredArgsConstructor
-public class MinioStorageService {
+public class S3StorageService {
 
 	private static final Set<String> ALLOWED_IMAGE_TYPES = Set.of(
 			"image/jpeg", "image/png", "image/gif", "image/webp"
@@ -41,20 +38,21 @@ public class MinioStorageService {
 	/** 업로드 시 연/월 경로 분할 기준 (예: images/2026/05/...) */
 	private static final ZoneId STORAGE_ZONE = ZoneId.of("Asia/Seoul");
 
-	private final MinioClient minioClient;
-	private final MinioProperties minioProperties;
+	private final S3Client s3Client;
+	private final S3Presigner s3Presigner;
+	private final S3Properties s3Properties;
 
+	/** 버킷은 Terraform(infra/storage.tf)이 만든다. 기동 시 접근 가능한지만 확인해서 설정 오류를 바로 드러낸다. */
 	@PostConstruct
-	void ensureBucketExists() {
+	void verifyBucketAccessible() {
+		String bucket = s3Properties.getBucket();
+		if (bucket == null || bucket.isBlank()) {
+			throw new IllegalStateException("s3.bucket 설정이 비어 있습니다.");
+		}
 		try {
-			String bucket = minioProperties.getBucket();
-			boolean exists = minioClient.bucketExists(
-					BucketExistsArgs.builder().bucket(bucket).build());
-			if (!exists) {
-				minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
-			}
+			s3Client.headBucket(b -> b.bucket(bucket));
 		} catch (Exception e) {
-			throw new IllegalStateException("MinIO 버킷을 준비하지 못했습니다: " + e.getMessage(), e);
+			throw new IllegalStateException("S3 버킷에 접근할 수 없습니다(" + bucket + "): " + e.getMessage(), e);
 		}
 	}
 
@@ -67,26 +65,24 @@ public class MinioStorageService {
 			throw new IllegalArgumentException("허용되지 않는 이미지 형식입니다. jpeg, png, gif, webp 만 가능합니다.");
 		}
 
-		String prefix = normalizePrefix(minioProperties.getObjectPrefix());
-		// S3/MinIO에는 폴더 개념이 없음 — 키에 / 가 들어가면 콘솔에서 경로처럼 보일 뿐, 사전 생성 불필요
+		String prefix = normalizePrefix(s3Properties.getObjectPrefix());
+		// S3에는 폴더 개념이 없음 — 키에 / 가 들어가면 콘솔에서 경로처럼 보일 뿐, 사전 생성 불필요
 		String objectKey = prefix + yearMonthSegment(STORAGE_ZONE)
 				+ UUID.randomUUID() + extensionFrom(file, contentType);
 
 		try (InputStream in = file.getInputStream()) {
-			minioClient.putObject(
-					PutObjectArgs.builder()
-							.bucket(minioProperties.getBucket())
-							.object(objectKey)
-							.stream(in, file.getSize(), -1)
-							.contentType(contentType)
-							.build());
+			s3Client.putObject(
+					b -> b.bucket(s3Properties.getBucket())
+							.key(objectKey)
+							.contentType(contentType),
+					RequestBody.fromInputStream(in, file.getSize()));
 		} catch (Exception e) {
-			throw new IllegalStateException("MinIO 업로드에 실패했습니다: " + e.getMessage(), e);
+			throw new IllegalStateException("S3 업로드에 실패했습니다: " + e.getMessage(), e);
 		}
 
 		String presignedUrl = buildPresignedGetUrl(objectKey);
 		return new ImageUploadResponseDTO(
-				minioProperties.getBucket(),
+				s3Properties.getBucket(),
 				objectKey,
 				presignedUrl,
 				contentType
@@ -129,18 +125,14 @@ public class MinioStorageService {
 	public void deleteObject(String objectKey) {
 		validateObjectKey(objectKey);
 		String trimmed = objectKey.trim();
-		String prefix = normalizePrefix(minioProperties.getObjectPrefix());
+		String prefix = normalizePrefix(s3Properties.getObjectPrefix());
 		if (!trimmed.startsWith(prefix)) {
 			throw new IllegalArgumentException("삭제할 수 없는 객체 경로입니다.");
 		}
 		try {
-			minioClient.removeObject(
-					RemoveObjectArgs.builder()
-							.bucket(minioProperties.getBucket())
-							.object(trimmed)
-							.build());
+			s3Client.deleteObject(b -> b.bucket(s3Properties.getBucket()).key(trimmed));
 		} catch (Exception e) {
-			throw new IllegalStateException("MinIO 삭제에 실패했습니다: " + e.getMessage(), e);
+			throw new IllegalStateException("S3 삭제에 실패했습니다: " + e.getMessage(), e);
 		}
 	}
 
@@ -159,7 +151,7 @@ public class MinioStorageService {
 			try {
 				deleteObject(trimmed);
 			} catch (RuntimeException ignored) {
-				// 게시글 삭제 등 연쇄 작업은 MinIO 실패 시에도 진행
+				// 게시글 삭제 등 연쇄 작업은 S3 실패 시에도 진행
 			}
 		}
 	}
@@ -167,11 +159,8 @@ public class MinioStorageService {
 	public StoredObjectDTO openObject(String objectKey) {
 		validateObjectKey(objectKey);
 		try {
-			InputStream stream = minioClient.getObject(
-					GetObjectArgs.builder()
-							.bucket(minioProperties.getBucket())
-							.object(objectKey.trim())
-							.build());
+			ResponseInputStream<GetObjectResponse> stream = s3Client.getObject(
+					b -> b.bucket(s3Properties.getBucket()).key(objectKey.trim()));
 			return new StoredObjectDTO(stream, contentTypeFromKey(objectKey));
 		} catch (Exception e) {
 			throw new IllegalStateException("이미지 조회에 실패했습니다: " + e.getMessage(), e);
@@ -204,13 +193,11 @@ public class MinioStorageService {
 
 	private String buildPresignedGetUrl(String objectKey) {
 		try {
-			return minioClient.getPresignedObjectUrl(
-					GetPresignedObjectUrlArgs.builder()
-							.method(Method.GET)
-							.bucket(minioProperties.getBucket())
-							.object(objectKey)
-							.expiry(minioProperties.getPresignedUrlValidityDays(), TimeUnit.DAYS)
-							.build());
+			return s3Presigner.presignGetObject(p -> p
+					.signatureDuration(Duration.ofDays(s3Properties.getPresignedUrlValidityDays()))
+					.getObjectRequest(g -> g.bucket(s3Properties.getBucket()).key(objectKey)))
+					.url()
+					.toString();
 		} catch (Exception e) {
 			throw new IllegalStateException("Presigned URL 생성에 실패했습니다: " + e.getMessage(), e);
 		}

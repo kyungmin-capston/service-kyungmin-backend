@@ -1,5 +1,5 @@
-# 이미지 저장소 (기존 MinIO 대체). MinIO 자바 클라이언트가 S3 API 호환이라 앱 코드는 그대로 두고
-# minio.endpoint / access-key / secret-key / bucket 설정만 S3 값으로 바꿔서 사용한다.
+# 이미지 저장소 (기존 MinIO 대체). 앱은 AWS SDK(S3Client)로 접근하고,
+# s3.access-key / secret-key / bucket 설정(S3_* 환경변수)에 아래 IAM 사용자 키와 버킷 이름을 넣는다.
 data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "images" {

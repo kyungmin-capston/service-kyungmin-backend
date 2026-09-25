@@ -5,7 +5,6 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository
 
 import java.time.LocalDateTime;
 
-import org.checkerframework.checker.units.qual.radians;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;

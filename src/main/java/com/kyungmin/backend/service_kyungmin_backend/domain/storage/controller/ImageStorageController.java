@@ -17,7 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.storage.dto.ImageUploadResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.storage.dto.StoredObjectDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.storage.service.MinioStorageService;
+import com.kyungmin.backend.service_kyungmin_backend.domain.storage.service.S3StorageService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,28 +26,28 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/images")
 @RequiredArgsConstructor
-@Tag(name = "Image storage", description = "MinIO 이미지 업로드·조회·삭제")
+@Tag(name = "Image storage", description = "S3 이미지 업로드·조회·삭제")
 public class ImageStorageController {
 
-	private final MinioStorageService minioStorageService;
+	private final S3StorageService s3StorageService;
 
 	@PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	@Operation(summary = "이미지 업로드", description = "multipart 파일을 MinIO 버킷에 저장하고 objectKey를 반환합니다.")
+	@Operation(summary = "이미지 업로드", description = "multipart 파일을 S3 버킷에 저장하고 objectKey를 반환합니다.")
 	public ImageUploadResponseDTO upload(@RequestPart("file") MultipartFile file) {
-		return minioStorageService.uploadImage(file);
+		return s3StorageService.uploadImage(file);
 	}
 
 	@DeleteMapping
-	@Operation(summary = "이미지 삭제", description = "MinIO 버킷에서 objectKey에 해당하는 파일을 삭제합니다.")
+	@Operation(summary = "이미지 삭제", description = "S3 버킷에서 objectKey에 해당하는 파일을 삭제합니다.")
 	public ResponseEntity<Void> delete(@RequestParam String objectKey) {
-		minioStorageService.deleteObject(objectKey);
+		s3StorageService.deleteObject(objectKey);
 		return ResponseEntity.noContent().build();
 	}
 
 	@GetMapping("/view")
-	@Operation(summary = "이미지 조회", description = "MinIO objectKey로 저장된 이미지를 스트리밍합니다.")
+	@Operation(summary = "이미지 조회", description = "S3 objectKey로 저장된 이미지를 스트리밍합니다.")
 	public ResponseEntity<InputStreamResource> view(@RequestParam String objectKey) {
-		StoredObjectDTO stored = minioStorageService.openObject(objectKey);
+		StoredObjectDTO stored = s3StorageService.openObject(objectKey);
 		return ResponseEntity.ok()
 				.contentType(MediaType.parseMediaType(stored.contentType()))
 				.cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic())

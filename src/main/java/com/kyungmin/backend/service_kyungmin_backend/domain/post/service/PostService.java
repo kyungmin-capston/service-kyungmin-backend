@@ -19,7 +19,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.post.type.PostReacti
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.CommentRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.repository.PostReactionRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.util.PostImageStorageUtil;
-import com.kyungmin.backend.service_kyungmin_backend.domain.storage.service.MinioStorageService;
+import com.kyungmin.backend.service_kyungmin_backend.domain.storage.service.S3StorageService;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
@@ -43,7 +43,7 @@ public class PostService {
     private final CommentMapper commentMapper;
     private final PostReactionRepository postReactionRepository;
     private final PostReactionMapper postReactionMapper;
-    private final MinioStorageService minioStorageService;
+    private final S3StorageService s3StorageService;
 
     // 게시글 생성
     public PostDTO createPost(PostCreateDTO request) {
@@ -101,7 +101,7 @@ public class PostService {
                 request.getImages(), request.getImage());
         previousKeys.stream()
                 .filter(key -> !nextKeys.contains(key))
-                .forEach(key -> minioStorageService.deleteObjectsIfStored(List.of(key)));
+                .forEach(key -> s3StorageService.deleteObjectsIfStored(List.of(key)));
         post.setImage(PostImageStorageUtil.serialize(nextKeys));
         post.onUpdate();
         Post updatedPost = postRepository.save(post);
@@ -113,14 +113,14 @@ public class PostService {
         Post post = postRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new RuntimeException("게시글을 찾을 수 없습니다."));
 
-        minioStorageService.deleteObjectsIfStored(PostImageStorageUtil.parse(post.getImage()));
+        s3StorageService.deleteObjectsIfStored(PostImageStorageUtil.parse(post.getImage()));
         post.onDelete();
     }
     // 게시글 전체조회(검색 조건 포함)
      // 기본값: limit=10, offset=0
     private PostDTO toPostDto(Post post, Integer userId) {
         PostDTO dto = postMapper.toResponse(post);
-        var resolved = minioStorageService.resolveImageUrls(PostImageStorageUtil.parse(dto.getImage()));
+        var resolved = s3StorageService.resolveImageUrls(PostImageStorageUtil.parse(dto.getImage()));
         dto.setImages(resolved);
         dto.setImage(resolved.isEmpty() ? null : resolved.get(0));
         dto.setLikeCount(postReactionRepository.countByPostIdAndType(post.getId(), PostReactionType.LIKE));

@@ -5,10 +5,8 @@ spring:
     password: 1234
     driver-class-name: org.postgresql.Driver
 
-minio:
-  endpoint: http://127.0.0.1:9000
-  access-key: minioadmin
-  secret-key: minioadmin
-  bucket: capston-image
+s3:
+  region: ap-northeast-2
+  bucket: kyungmin-backend-images-020642895636
   object-prefix: images/
   presigned-url-validity-days: 7

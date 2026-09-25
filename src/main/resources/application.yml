@@ -28,11 +28,10 @@ springdoc:
     operations-sorter: method
     tags-sorter: alpha
 
-# 로컬에서 MinIO Docker(9000) 기준. 컨테이너 안에서 돌릴 때는 컴포즈 서비스명으로 endpoint 조정
-minio:
-  endpoint: http://127.0.0.1:9000
-  access-key: minioadmin
-  secret-key: minioadmin
-  bucket: capston-image
+# 이미지 저장소 (AWS S3, infra/storage.tf). access-key/secret-key를 비워두면 로컬의 aws configure 자격증명을 사용.
+# 배포 환경에서는 S3_ACCESSKEY / S3_SECRETKEY / S3_BUCKET 환경변수로 덮어쓴다.
+s3:
+  region: ap-northeast-2
+  bucket: kyungmin-backend-images-020642895636
   object-prefix: images/
   presigned-url-validity-days: 7
