@@ -6,3 +6,4 @@ crash.log
 *.tfvars
 !example.tfvars
 *.pem
+tfplan
