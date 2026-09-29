@@ -1,5 +1,5 @@
 module "backend_service" {
-  source = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v1.0.1"
+  source = "git::https://github.com/kyungmin-capston/module-terrashell.git//modules/service?ref=v1.1.0"
 
   service_name = "backend"
 
