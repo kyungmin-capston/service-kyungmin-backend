@@ -1,4 +1,3 @@
-# frontend infra가 terraform_remote_state로 참조하는 값들이므로 이름을 바꾸지 말 것.
 output "host_instance_id" {
   description = "GitHub Actions 변수 HOST_INSTANCE_ID로 등록할 값"
   value       = module.host.instance_id
