@@ -13,6 +13,8 @@ env:
   GREEN_PORT: 8082
   CONTAINER_PORT: 8080
   HEALTH_PATH: /actuator/health
+  SERVER_NAME: api.petcare.p-e.kr
+  LOCATION_PATH: /
 
 concurrency:
   group: deploy-backend-dev
@@ -91,7 +93,7 @@ jobs:
           jq -n \
             --arg app_dir "$APP_DIR" \
             --arg env_b64 "$ENV_B64" \
-            --arg deploy "/opt/app/deploy.sh $APP_SERVICE $IMAGE $BLUE_PORT $GREEN_PORT $CONTAINER_PORT $HEALTH_PATH" \
+            --arg deploy "/opt/app/deploy.sh $APP_SERVICE $IMAGE $BLUE_PORT $GREEN_PORT $CONTAINER_PORT $HEALTH_PATH $SERVER_NAME $LOCATION_PATH" \
             '{commands: [
               "set -eu",
               "mkdir -p \($app_dir)",
