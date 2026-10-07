@@ -1,10 +1,10 @@
-package com.kyungmin.backend.service_kyungmin_backend.domain.chat.repository;
+package com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository;
 
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.kyungmin.backend.service_kyungmin_backend.domain.chat.entity.ChatMessage;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity.ChatMessage;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Integer> {
     // 유저 한명의 채팅 메시지 전체 조회

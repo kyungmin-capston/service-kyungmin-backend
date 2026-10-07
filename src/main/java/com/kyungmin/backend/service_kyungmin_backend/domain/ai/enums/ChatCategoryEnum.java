@@ -1,4 +1,4 @@
-package com.kyungmin.backend.service_kyungmin_backend.domain.chat.enums;
+package com.kyungmin.backend.service_kyungmin_backend.domain.ai.enums;
 
 public enum ChatCategoryEnum {
     HEALTH, //건강

@@ -1,4 +1,4 @@
-package com.kyungmin.backend.service_kyungmin_backend.domain.chat.entity;
+package com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity;
 
 import java.time.LocalDateTime;
 

@@ -1,9 +1,9 @@
-package com.kyungmin.backend.service_kyungmin_backend.domain.chat.entity;
+package com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity;
 
 import java.time.LocalDateTime;
 
-import com.kyungmin.backend.service_kyungmin_backend.domain.chat.enums.ChatCategoryEnum;
-import com.kyungmin.backend.service_kyungmin_backend.domain.chat.enums.ChatRoleEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.enums.ChatCategoryEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.enums.ChatRoleEnum;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
