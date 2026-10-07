@@ -66,7 +66,7 @@ public class CommunityMemberService {
         communityMember.setRank(MemberRankEnum.MEMBER);
         communityMember.setStatus(MemberStatusEnum.PENDING);
         communityMember.setAppliedAt(LocalDateTime.now());
-        return communityMemberRepository.save(communityMember);
+        return communityMemberRepository.save(communityMember); 
     }
 
     // 커뮤니티 탈퇴
