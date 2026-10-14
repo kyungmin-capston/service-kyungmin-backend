@@ -11,5 +11,5 @@ public interface ChatSessionRepository extends JpaRepository<ChatSession, Intege
     // 유저 한명의 채팅 세션 조회
     Optional<ChatSession> findByIdAndUserIdAndDeletedAtIsNull(Integer id, Integer userId);
     // 유저 한명의 채팅 세션 전체 조회
-    List<ChatSession> findByUserIdAndDeletedAtIsNullOrderByUpdatedAtDesc(Integer userId);
+    List<ChatSession> findByUserIdAndDeletedAtIsNullOrderByIdDesc(Integer userId);
 }

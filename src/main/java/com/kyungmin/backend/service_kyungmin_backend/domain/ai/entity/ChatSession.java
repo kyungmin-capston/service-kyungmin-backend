@@ -5,16 +5,7 @@ import java.time.LocalDateTime;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -52,5 +43,10 @@ public class ChatSession {
     protected void onCreate() {
         if (this.createdAt == null)
             this.createdAt = LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
     }
 }
