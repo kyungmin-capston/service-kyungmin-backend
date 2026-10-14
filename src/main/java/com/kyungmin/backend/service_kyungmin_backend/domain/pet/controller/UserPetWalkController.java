@@ -2,16 +2,20 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.pet.controller;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSavePointRequestDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSummaryResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
@@ -52,5 +56,17 @@ public class UserPetWalkController {
     @Operation(summary = "반려견 산책 목록", description = "특정 반려견의 산책 기록 목록을 조회합니다.")
     public List<UserPetWalkDTO> getWalksByPetId(@PathVariable("petId") Integer petId) {
         return userPetWalkService.getWalksByPetId(petId);
+    }
+
+    @GetMapping("/pet/{petId}/summary")
+    @Operation(summary = "반려견 월별 산책 종합 기록", description = "특정 반려견의 월별 합계와 일별 산책 통계를 조회합니다.")
+    public PetWalkSummaryResponseDTO getWalkSummary(
+            @PathVariable("petId") Integer petId,
+            @RequestParam("year") int year,
+            @RequestParam("month") int month) {
+        if (year < 1 || year > 999_999_999 || month < 1 || month > 12) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.");
+        }
+        return userPetWalkService.getWalkSummary(petId, year, month);
     }
 }

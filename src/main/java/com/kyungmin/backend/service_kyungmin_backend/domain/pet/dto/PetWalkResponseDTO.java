@@ -21,5 +21,6 @@ public class PetWalkResponseDTO {
     private LocalDateTime startAt;
     private LocalDateTime endAt;
     private LocalDate walkDate;
+    private Integer estimatedCaloriesKcal;
     private List<PetWalkPointDTO> points;
 }

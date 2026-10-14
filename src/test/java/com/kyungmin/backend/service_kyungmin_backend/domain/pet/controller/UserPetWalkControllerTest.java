@@ -1,0 +1,98 @@
+package com.kyungmin.backend.service_kyungmin_backend.domain.pet.controller;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSummaryResponseDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
+
+class UserPetWalkControllerTest {
+
+    private UserPetWalkService service;
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        service = mock(UserPetWalkService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new UserPetWalkController(service)).build();
+    }
+
+    @Test
+    void returnsMonthlyWalkSummary() throws Exception {
+        PetWalkSummaryResponseDTO response = new PetWalkSummaryResponseDTO(
+                7, 2026, 10, 3, 4_200, 3_600, 4.2, 51, List.of());
+        when(service.getWalkSummary(7, 2026, 10)).thenReturn(response);
+
+        mockMvc.perform(get("/api/pet-walks/pet/7/summary")
+                        .param("year", "2026")
+                        .param("month", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.petId").value(7))
+                .andExpect(jsonPath("$.walkCount").value(3))
+                .andExpect(jsonPath("$.totalDistanceMeters").value(4_200))
+                .andExpect(jsonPath("$.estimatedCaloriesKcal").value(51));
+    }
+
+    @Test
+    void returnsBadRequestWhenRequiredParameterIsMissing() throws Exception {
+        mockMvc.perform(get("/api/pet-walks/pet/7/summary")
+                        .param("year", "2026"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void returnsBadRequestForInvalidPeriod() throws Exception {
+        mockMvc.perform(get("/api/pet-walks/pet/7/summary")
+                        .param("year", "2026")
+                        .param("month", "13"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void returnsBadRequestForOutOfRangeYear() throws Exception {
+        mockMvc.perform(get("/api/pet-walks/pet/7/summary")
+                        .param("year", "1000000000")
+                        .param("month", "10"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void returnsBadRequestForNonNumericMonth() throws Exception {
+        mockMvc.perform(get("/api/pet-walks/pet/7/summary")
+                        .param("year", "2026")
+                        .param("month", "october"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void returnsNotFoundWhenPetDoesNotExist() throws Exception {
+        when(service.getWalkSummary(99, 2026, 10))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Pet not found"));
+
+        mockMvc.perform(get("/api/pet-walks/pet/99/summary")
+                        .param("year", "2026")
+                        .param("month", "10"))
+                .andExpect(status().isNotFound());
+    }
+}
