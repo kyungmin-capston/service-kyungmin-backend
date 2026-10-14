@@ -47,7 +47,7 @@ public class UserPetWalkController {
     @Operation(summary = "산책 포인트 저장", description = "산책 경로 포인트를 저장합니다.")
     public PetWalkPointDTO savePoint(
             @PathVariable("walkId") Integer walkId,
-            @Valid @RequestBody PetWalkSavePointRequestDTO dto) {
+            @RequestBody PetWalkSavePointRequestDTO dto) {
         return userPetWalkService.savePoint(walkId, dto);
     }
 
