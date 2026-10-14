@@ -31,6 +31,12 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserP
 
 import lombok.RequiredArgsConstructor;
 
+/**
+ * 반려견 산책 기록의 생성, 경로 포인트 저장, 상세·목록 조회와 월별 집계를 담당한다.
+ *
+ * <p>거리와 시간의 비정상 값을 집계에서 보정하고, 저장된 평균 속도와 현재
+ * 반려견 체중을 이용해 통계 및 예상 소모 칼로리를 계산한다.</p>
+ */
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -41,6 +47,12 @@ public class UserPetWalkService {
     private final UserPetWalkMapper userPetWalkMapper;
     private final CanineWalkCalorieCalculator calorieCalculator;
 
+    /**
+     * 산책 기록을 생성한다. 산책 날짜가 없으면 시작 시각의 날짜를 사용한다.
+     *
+     * @param dto 산책 생성 요청
+     * @return 생성된 산책 기록
+     */
     public UserPetWalkDTO createWalk(UserPetWalkCreateDTO dto) {
         UserPet pet = userPetRepository.findByIdAndDeletedAtIsNull(dto.getPetId())
                 .orElseThrow(() -> new IllegalArgumentException("Pet not found"));
@@ -57,6 +69,13 @@ public class UserPetWalkService {
         return userPetWalkMapper.toResponse(walk);
     }
 
+    /**
+     * 지정한 산책에 GPS 경로 포인트를 추가한다.
+     *
+     * @param walkId 산책 기록 식별자
+     * @param dto 저장할 위치 정보
+     * @return 저장된 경로 포인트
+     */
     public PetWalkPointDTO savePoint(Integer walkId, PetWalkSavePointRequestDTO dto) {
         UserPetWalk walk = userPetWalkRepository.findById(walkId)
                 .orElseThrow(() -> new IllegalArgumentException("UserPetWalk not found"));
@@ -71,6 +90,12 @@ public class UserPetWalkService {
         return toPointDto(point);
     }
 
+    /**
+     * 산책 기록과 저장된 GPS 포인트, 현재 체중 기준 예상 칼로리를 조회한다.
+     *
+     * @param walkId 산책 기록 식별자
+     * @return 산책 상세 응답
+     */
     @Transactional(readOnly = true)
     public PetWalkResponseDTO getWalk(Integer walkId) {
         UserPetWalk walk = userPetWalkRepository.findById(walkId)
@@ -79,6 +104,12 @@ public class UserPetWalkService {
         return toWalkResponse(walk);
     }
 
+    /**
+     * 특정 반려견의 전체 산책 기록을 조회한다.
+     *
+     * @param petId 반려견 식별자
+     * @return 산책 기록 목록
+     */
     @Transactional(readOnly = true)
     public List<UserPetWalkDTO> getWalksByPetId(Integer petId) {
         return userPetWalkRepository.findByPetId(petId).stream()
@@ -86,15 +117,17 @@ public class UserPetWalkService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 특정 반려견의 월 전체 통계와 날짜별 통계를 계산한다.
+     *
+     * @param petId 반려견 식별자
+     * @param year 조회 연도(1~999,999,999)
+     * @param month 조회 월(1~12)
+     * @return 월별 산책 종합 기록
+     */
     @Transactional(readOnly = true)
     public PetWalkSummaryResponseDTO getWalkSummary(Integer petId, int year, int month) {
-        YearMonth targetMonth;
-        try {
-            targetMonth = YearMonth.of(year, month);
-        } catch (DateTimeException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.", exception);
-        }
+        YearMonth targetMonth = toTargetMonth(year, month);
 
         UserPet pet = userPetRepository.findByIdAndDeletedAtIsNull(petId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pet not found"));
@@ -105,6 +138,7 @@ public class UserPetWalkService {
         return summarizeWalks(pet, targetMonth, walks);
     }
 
+    /** 월 전체 합계와 날짜별 합계를 같은 규칙으로 구성한다. */
     private PetWalkSummaryResponseDTO summarizeWalks(
             UserPet pet, YearMonth targetMonth, List<UserPetWalk> walks) {
         List<PetWalkDailySummaryDTO> dailySummaries = walks.stream()
@@ -132,6 +166,7 @@ public class UserPetWalkService {
                 dailySummaries);
     }
 
+    /** 같은 날짜의 산책들을 하나의 일별 통계로 합산한다. */
     private PetWalkDailySummaryDTO toDailySummary(
             Integer weightKg, LocalDate walkDate, List<UserPetWalk> walks) {
         return new PetWalkDailySummaryDTO(
@@ -143,6 +178,10 @@ public class UserPetWalkService {
                 sumEstimatedCalories(weightKg, walks));
     }
 
+    /**
+     * 상세 응답과 집계 합계가 일치하도록 각 산책을 먼저 정수 kcal로 계산해 합산한다.
+     * 산책이 없으면 0, 산책은 있지만 현재 체중이 없거나 유효하지 않으면 null을 반환한다.
+     */
     private Integer sumEstimatedCalories(Integer weightKg, List<UserPetWalk> walks) {
         if (walks.isEmpty()) {
             return 0;
@@ -187,10 +226,15 @@ public class UserPetWalkService {
                 .doubleValue();
     }
 
+    /** 저장된 거리가 없거나 음수인 기록은 집계 시 0m로 취급한다. */
     private long validDistanceMeters(UserPetWalk walk) {
         return walk.getDistance() == null ? 0 : Math.max(0, walk.getDistance().longValue());
     }
 
+    /**
+     * 시작·종료 시각의 경과 초를 계산한다. 현재 데이터 모델에는 일시정지 시간이
+     * 별도로 없으므로 일시정지 구간도 포함하며, 누락되거나 역전된 시각은 0초로 처리한다.
+     */
     private long elapsedDurationSeconds(UserPetWalk walk) {
         if (walk.getStartAt() == null || walk.getEndAt() == null) {
             return 0;
@@ -211,6 +255,19 @@ public class UserPetWalkService {
                 walk.getPet().getPetWeight(), validDistanceMeters(walk)));
         response.setPoints(walk.getPoints().stream().map(this::toPointDto).collect(Collectors.toList()));
         return response;
+    }
+
+    /** 조회 기간의 비즈니스 범위를 검증하고 월 단위 값으로 변환한다. */
+    private YearMonth toTargetMonth(int year, int month) {
+        if (year < 1 || year > 999_999_999 || month < 1 || month > 12) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.");
+        }
+        try {
+            return YearMonth.of(year, month);
+        } catch (DateTimeException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.", exception);
+        }
     }
 
     private PetWalkPointDTO toPointDto(PetWalkPoint point) {

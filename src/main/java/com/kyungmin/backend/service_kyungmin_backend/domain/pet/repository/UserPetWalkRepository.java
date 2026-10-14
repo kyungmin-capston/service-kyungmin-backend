@@ -9,15 +9,14 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
 
 
-public interface UserPetWalkRepository extends JpaRepository<UserPetWalk,Integer>{
+/** 반려견 산책 기록의 단건, 반려견별 목록 및 월 범위 조회를 제공한다. */
+public interface UserPetWalkRepository extends JpaRepository<UserPetWalk, Integer> {
 
-   //반려견 산책 단건 조회
-   Optional<UserPetWalk> findById(Integer id);
-   //반려견 산책 목록 조회
-   List<UserPetWalk> findByPetId(Integer petId);
-   //반려견 월별 산책 목록 조회
-   List<UserPetWalk> findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
-           Integer petId, LocalDate startDate, LocalDate endDate);
+    Optional<UserPetWalk> findById(Integer id);
 
-    
+    List<UserPetWalk> findByPetId(Integer petId);
+
+    /** 지정한 반려견의 산책을 날짜와 시작 시각 순으로 조회한다. */
+    List<UserPetWalk> findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
+            Integer petId, LocalDate startDate, LocalDate endDate);
 }

@@ -17,6 +17,13 @@ public class CanineWalkCalorieCalculator {
     private static final double BODY_WEIGHT_EXPONENT = 0.68;
     private static final double METERS_PER_KILOMETER = 1_000.0;
 
+    /**
+     * 반려견의 현재 체중과 이동 거리로 이동 에너지를 정수 kcal 단위로 추정한다.
+     *
+     * @param weightKg 현재 반려견 체중(kg)
+     * @param distanceMeters 이동 거리(m)
+     * @return 반올림한 예상 kcal, 체중이 없거나 유효하지 않으면 {@code null}
+     */
     public Integer estimateCalories(Integer weightKg, long distanceMeters) {
         if (weightKg == null || weightKg <= 0) {
             return null;

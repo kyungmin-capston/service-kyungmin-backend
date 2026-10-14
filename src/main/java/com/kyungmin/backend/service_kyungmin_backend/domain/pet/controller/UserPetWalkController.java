@@ -2,7 +2,6 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.pet.controller;
 
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,7 +9,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkResponseDTO;
@@ -22,8 +20,15 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetW
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * 반려견 산책 기록 HTTP 요청을 받아 서비스 계층으로 전달한다.
+ *
+ * <p>요청 바인딩과 기본 형식 검증만 담당하며, 산책 생성·조회·집계 규칙은
+ * {@link UserPetWalkService}에서 처리한다.</p>
+ */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/pet-walks")
@@ -34,7 +39,7 @@ public class UserPetWalkController {
 
     @PostMapping
     @Operation(summary = "산책 기록 생성", description = "산책 세션을 생성합니다.")
-    public UserPetWalkDTO createWalk(@RequestBody UserPetWalkCreateDTO dto) {
+    public UserPetWalkDTO createWalk(@Valid @RequestBody UserPetWalkCreateDTO dto) {
         return userPetWalkService.createWalk(dto);
     }
 
@@ -42,7 +47,7 @@ public class UserPetWalkController {
     @Operation(summary = "산책 포인트 저장", description = "산책 경로 포인트를 저장합니다.")
     public PetWalkPointDTO savePoint(
             @PathVariable("walkId") Integer walkId,
-            @RequestBody PetWalkSavePointRequestDTO dto) {
+            @Valid @RequestBody PetWalkSavePointRequestDTO dto) {
         return userPetWalkService.savePoint(walkId, dto);
     }
 
@@ -64,9 +69,6 @@ public class UserPetWalkController {
             @PathVariable("petId") Integer petId,
             @RequestParam("year") int year,
             @RequestParam("month") int month) {
-        if (year < 1 || year > 999_999_999 || month < 1 || month > 12) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.");
-        }
         return userPetWalkService.getWalkSummary(petId, year, month);
     }
 }

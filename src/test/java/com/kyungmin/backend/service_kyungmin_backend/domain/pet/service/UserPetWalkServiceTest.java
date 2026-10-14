@@ -191,8 +191,14 @@ class UserPetWalkServiceTest {
     }
 
     @Test
-    void rejectsInvalidMonth() {
+    void rejectsInvalidPeriod() {
         assertThatThrownBy(() -> service.getWalkSummary(1, 2026, 13))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> service.getWalkSummary(1, 0, 10))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> service.getWalkSummary(1, 1_000_000_000, 10))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }

@@ -1,6 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.controller;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -57,22 +58,28 @@ class UserPetWalkControllerTest {
 
     @Test
     void returnsBadRequestForInvalidPeriod() throws Exception {
+        when(service.getWalkSummary(7, 2026, 13))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다."));
+
         mockMvc.perform(get("/api/pet-walks/pet/7/summary")
                         .param("year", "2026")
                         .param("month", "13"))
                 .andExpect(status().isBadRequest());
 
-        verifyNoInteractions(service);
+        verify(service).getWalkSummary(7, 2026, 13);
     }
 
     @Test
     void returnsBadRequestForOutOfRangeYear() throws Exception {
+        when(service.getWalkSummary(7, 1_000_000_000, 10))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다."));
+
         mockMvc.perform(get("/api/pet-walks/pet/7/summary")
                         .param("year", "1000000000")
                         .param("month", "10"))
                 .andExpect(status().isBadRequest());
 
-        verifyNoInteractions(service);
+        verify(service).getWalkSummary(7, 1_000_000_000, 10);
     }
 
     @Test

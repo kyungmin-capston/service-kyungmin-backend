@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 산책 중 수집한 GPS 좌표 한 건을 저장하는 요청이다. */
 @Setter
 @Getter
 @AllArgsConstructor

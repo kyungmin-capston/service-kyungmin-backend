@@ -7,6 +7,8 @@
 월 전체 합계와 날짜별 합계를 함께 반환한다. 기존 산책 생성, 목록, 상세 API의
 필드와 경로는 유지한다. 산책 상세 응답에는 `estimatedCaloriesKcal`만 추가한다.
 
+Java DTO는 기존 프로젝트의 `*DTO` 명명 관례를 따라 `PetWalkSummaryResponseDTO`, `PetWalkDailySummaryDTO`로 정의한다. 클래스명은 내부 구현이며 아래 JSON 필드와 기존 HTTP API 계약은 유지한다.
+
 ```json
 {
   "petId": 7,

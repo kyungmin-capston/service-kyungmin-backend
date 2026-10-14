@@ -9,6 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 산책 기본 정보, 예상 칼로리와 전체 GPS 경로를 반환하는 상세 응답이다. */
 @Getter
 @Setter
 @AllArgsConstructor
