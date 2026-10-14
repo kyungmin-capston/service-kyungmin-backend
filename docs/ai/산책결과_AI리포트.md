@@ -106,7 +106,7 @@ List<UserPetWalk> findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
 요청
 
 ```json
-{ "userId": 1, "walkId": 42 }
+{ "walkId": 42 }
 ```
 
 응답
@@ -117,7 +117,7 @@ List<UserPetWalk> findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
   "petId": 3,
   "petName": "초코",
   "headline": "평소보다 40% 더 걸은 알찬 산책!",
-  "summary": "오늘 1.8km를 32분 동안 걸었어요. ...",
+  "summary": "오늘 1.8km를 32분 동안 걸었어요. 평균 속도는 3.4km/h예요. 최근 7일 4회 산책 평균(1.3km)보다 38% 더 걸었어요. 평소보다 활기찬 산책이었어요.",
   "tips": ["귀가 후 물을 충분히 주세요", "발바닥 패드 상태를 확인해 주세요"],
   "level": "GOOD",
   "source": "AI",
@@ -130,7 +130,9 @@ List<UserPetWalk> findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
 | `level` | `LOW` / `GOOD` / `HIGH` — 서버가 규칙으로 계산 (카드 색상용). LLM이 정하지 않음 |
 | `source` | `AI` = LLM 생성, `RULE` = LLM 실패로 템플릿 생성 |
 
-GET이 아니라 POST인 이유: 외부 API를 호출하는 비용이 드는 동작이고, `userId`를 바디로 받는 기존 관례와 맞추기 위해서입니다.
+GET이 아니라 POST인 이유: 외부 API를 호출하고 결과를 저장하는 동작이기 때문입니다. 요청에는 `walkId`만 보내며, 산책 수치와 펫 정보는 서버가 DB에서 읽습니다.
+
+> 현재 인증 기능이 연결되지 않은 상태에서 `walkId`만으로 조회하면 ID를 아는 요청자가 다른 사용자의 리포트에 접근할 수 있습니다. 실제 서비스 공개 전에는 인증된 사용자와 산책 소유자를 서버에서 대조해야 합니다.
 
 ### 4-3. facts 계산 — `WalkReportService`
 
@@ -138,8 +140,8 @@ GET이 아니라 POST인 이유: 외부 API를 호출하는 비용이 드는 동
 
 ```java
 public WalkReportResponseDTO getOrCreate(WalkReportRequestDTO req) {
-    // 1) 조회: 소유자 확인 + 기존 리포트 + facts 계산
-    WalkReportContext c = walkReportReader.load(req.getWalkId(), req.getUserId());
+  // 1) 조회: 산책 + 기존 리포트 + facts 계산
+  WalkReportContext c = walkReportReader.load(req.getWalkId());
     if (c.existing() != null && !c.existing().shouldRetry()) {   // AI 리포트이거나, RULE인데 재시도 시간 전
         return WalkReportResponseDTO.from(c.existing(), c.facts());
     }
@@ -160,33 +162,34 @@ public WalkReportResponseDTO getOrCreate(WalkReportRequestDTO req) {
     return walkReportWriter.upsert(req.getWalkId(), report, props.reportModel());
 }
 
-// WalkReportReader.load 안에서
+// 인증 기능이 연결되면 여기서 인증 사용자와 산책 소유자를 대조해야 합니다.
 UserPetWalk walk = userPetWalkRepository.findById(walkId)
         .orElseThrow(() -> new IllegalArgumentException("UserPetWalk not found"));
-if (!walk.getPet().getUser().getId().equals(userId)) {
-    throw new IllegalArgumentException("Not your walk");
-}
 ```
 
 산책 기록 화면에서 이미 만들어진 리포트만 보여 주려면 조회 전용 API를 추가합니다(LLM 호출 없음).
 
-`GET /api/ai/walk-report/{walkId}?userId=` → 있으면 리포트, 없으면 `204 No Content`
+`GET /api/ai/walk-report/{walkId}` → 있으면 리포트, 없으면 `204 No Content`
 
 private WalkFacts buildFacts(UserPetWalk walk, UserPet pet) {
     long minutes = Math.max(1, Duration.between(walk.getStartAt(), walk.getEndAt()).toMinutes());
     double km = walk.getDistance() / 1000.0;
     double speedKmh = km / (minutes / 60.0);
 
-    // 이번 산책을 제외한 최근 7일
-    LocalDate to = walk.getWalkDate();
+        // 산책 시작 시각 기준 직전 7일을 사용하고, 같은 날짜의 이후 산책은 제외
+        LocalDateTime from = walk.getStartAt().minusDays(7);
     List<UserPetWalk> recent = userPetWalkRepository
-            .findByPetIdAndWalkDateBetweenOrderByStartAtAsc(pet.getId(), to.minusDays(7), to)
-            .stream().filter(w -> !w.getId().equals(walk.getId())).toList();
+          .findByPetIdAndWalkDateBetweenOrderByStartAtAsc(pet.getId(), from.toLocalDate(), walk.getWalkDate())
+          .stream()
+          .filter(w -> !w.getId().equals(walk.getId()))
+          .filter(w -> !w.getStartAt().isBefore(from) && w.getStartAt().isBefore(walk.getStartAt()))
+          .toList();
 
-    Double avgKm = recent.isEmpty() ? null
-            : recent.stream().mapToInt(UserPetWalk::getDistance).average().orElse(0) / 1000.0;
-    Integer diffPercent = (avgKm == null || avgKm == 0) ? null
-            : (int) Math.round((km - avgKm) / avgKm * 100);
+        Double avgMeters = recent.isEmpty() ? null
+          : recent.stream().mapToInt(UserPetWalk::getDistance).average().orElse(0);
+        Double avgKm = avgMeters == null ? null : avgMeters / 1000.0;
+        Integer diffPercent = (avgMeters == null || avgMeters == 0) ? null
+          : (int) Math.round((walk.getDistance() - avgMeters) / avgMeters * 100);
 
     return new WalkFacts(
             pet.getPetName(), km, minutes, speedKmh,
@@ -313,8 +316,8 @@ navigate("/walk-result", {
 ### 5-2. `services/aiServices.ts`
 
 ```ts
-export const getWalkReport = (userId: number, walkId: number) =>
-  apiClient.post<WalkReportDTO>("/api/ai/walk-report", { userId, walkId }, { timeout: 30_000 });
+export const getWalkReport = (walkId: number) =>
+  apiClient.post<WalkReportDTO>("/api/ai/walk-report", { walkId }, { timeout: 30_000 });
 ```
 
 `types/ai.ts`에 `WalkReportDTO` 추가.
@@ -334,8 +337,7 @@ const requestedRef = useRef(false);
 useEffect(() => {
   if (requestedRef.current || walks.length === 0) return;
   requestedRef.current = true;
-  const userId = getCurrentUserId();
-  Promise.allSettled(walks.map((w) => getWalkReport(userId, w.walkId)))
+  Promise.allSettled(walks.map((w) => getWalkReport(w.walkId)))
     .then((results) =>
       setReports(results.flatMap((r) => (r.status === "fulfilled" ? [r.value.data] : []))),
     )
@@ -362,7 +364,7 @@ useEffect(() => {
 | 한도 대응 | DB 저장(1회 생성) + RULE 폴백이 **필수** | DB 저장은 비용 절감용 |
 | 호출량 | 산책 1회 × 펫 수 | 동일 |
 
-> 무료 티어 한도가 빠듯하면 펫 여러 마리를 `{ userId, walkIds: [..] }` 한 번의 요청·한 번의 LLM 호출로 묶는 배치 API로 바꿀 수 있습니다. MVP에서는 펫별 호출로 시작합니다.
+> 무료 티어 한도가 빠듯하면 펫 여러 마리를 `{ walkIds: [..] }` 한 번의 요청·한 번의 LLM 호출로 묶는 배치 API로 바꿀 수 있습니다. MVP에서는 펫별 호출로 시작합니다.
 
 ## 7. 구현 순서
 
@@ -380,7 +382,6 @@ useEffect(() => {
 | 몸무게 미등록 | 체격 관련 표현 없음 |
 | 5분 산책 | `level: LOW`, 격려 톤 |
 | 2시간 산책 | `level: HIGH`, 휴식/수분 팁 |
-| 다른 유저의 walkId | 400 |
 | LLM 키 없음 / 429 | `source: RULE`로 정상 응답 |
 | 같은 walkId 연속 2회 | 두 번째는 DB에서 반환 (LLM 호출 1회, 문구 동일) |
 | 같은 walkId 동시 2회 | `walk_ai_report` 1행만 생성, 두 응답 내용 동일 |

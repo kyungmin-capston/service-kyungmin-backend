@@ -34,7 +34,6 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.WalkAi
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetWalkRepository;
-import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
 
 class WalkReportServiceTest {
 
@@ -47,7 +46,6 @@ class WalkReportServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final UserPetWalk walk = mock(UserPetWalk.class);
     private final UserPet pet = mock(UserPet.class);
-    private final User user = mock(User.class);
 
     private WalkReportService service;
 
@@ -62,14 +60,13 @@ class WalkReportServiceTest {
         when(walk.getId()).thenReturn(42);
         when(walk.getPet()).thenReturn(pet);
         when(walk.getDistance()).thenReturn(1800);
+        when(walk.getAverageSpeed()).thenReturn(3);
         when(walk.getStartAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 0));
         when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 32));
         when(walk.getWalkDate()).thenReturn(LocalDate.of(2026, 10, 14));
         when(pet.getId()).thenReturn(7);
         when(pet.getPetName()).thenReturn("초코");
         when(pet.getPetWeight()).thenReturn(8);
-        when(pet.getUser()).thenReturn(user);
-        when(user.getId()).thenReturn(3);
         when(reportRepository.findByWalkId(42)).thenReturn(Optional.empty());
         when(reportWriter.upsert(anyInt(), any(), anyString(), anyString(), any()))
                 .thenAnswer(invocation -> savedReport(walk, invocation.getArgument(1),
@@ -83,11 +80,12 @@ class WalkReportServiceTest {
                 .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"오늘 걸었어요.\","
                         + "\"tips\":[\"물을 주세요\"]}");
 
-        var response = service.getOrCreate(new WalkReportRequestDTO(3, 42));
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
 
         assertThat(response.getSource()).isEqualTo("AI");
         assertThat(response.getLevel()).isEqualTo("GOOD");
         assertThat(response.getPetName()).isEqualTo("초코");
+        assertThat(response.getSummary()).contains("1.8km", "32분", "3.4km/h", "오늘 걸었어요.");
         assertThat(response.getDisclaimer()).contains("수의사");
         ArgumentCaptor<List<LlmMessage>> messages = ArgumentCaptor.forClass(List.class);
         verify(llmClient).complete(eq("report-model"), messages.capture());
@@ -97,24 +95,72 @@ class WalkReportServiceTest {
         verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("AI"), eq("report-model"));
     }
 
+    @Test
+    void 최근_7일_평균은_정확한_시간창의_이전_산책만_포함한다() {
+        UserPetWalk boundaryWalk = historyWalk(40, LocalDateTime.of(2026, 10, 7, 10, 0), 1200);
+        UserPetWalk previousWalk = historyWalk(41, LocalDateTime.of(2026, 10, 13, 10, 0), 1400);
+        UserPetWalk futureSameDayWalk = historyWalk(43, LocalDateTime.of(2026, 10, 14, 11, 0), 10000);
+        UserPetWalk outsideWindowWalk = historyWalk(44, LocalDateTime.of(2026, 10, 7, 9, 59), 10000);
+        when(walkRepository.findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
+                eq(7), any(LocalDate.class), any(LocalDate.class)))
+                .thenReturn(List.of(walk, boundaryWalk, previousWalk, futureSameDayWalk, outsideWindowWalk));
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"평균과 비교했어요.\","
+                        + "\"tips\":[\"물을 주세요\"]}");
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getSummary())
+            .contains("1.8km", "32분", "최근 7일 2회 산책 평균(1.3km)", "38% 더 걸었어요");
+    }
+
         // 모델 호출 실패가 API 실패로 번지지 않고 규칙 기반 결과로 저장되는지 확인합니다.
     @Test
     void LLM_실패면_RULE_리포트를_저장한다() {
         when(llmClient.complete(eq("report-model"), anyList())).thenThrow(new IllegalStateException("offline"));
 
-        var response = service.getOrCreate(new WalkReportRequestDTO(3, 42));
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
 
         assertThat(response.getSource()).isEqualTo("RULE");
         assertThat(response.getSummary()).contains("1.8km", "32분");
+        assertThat(response.getTips())
+            .hasSize(3)
+            .contains("귀가 후 물을 챙겨 주세요", "발바닥과 발가락 사이에 상처나 이물질이 없는지 살펴봐 주세요");
         verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("RULE"), eq(null));
     }
 
-        // walkId가 다른 사용자 소유일 때 LLM을 호출하기 전에 요청을 거부하는지 검증합니다.
     @Test
-    void 다른_사용자의_산책은_모델을_호출하지_않는다() {
-        assertThatThrownBy(() -> service.getOrCreate(new WalkReportRequestDTO(99, 42)))
+    void 기존_RULE_요약도_최신_거리_및_시간으로_갱신한다() {
+        WalkAiReport prior = savedReport(walk,
+                new WalkReportService.ReportContent("가볍게 다녀온 산책이에요",
+                        "오늘 0.0km를 1분 동안 걸었어요.", List.of("물을 주세요")),
+                "LOW", "RULE");
+        when(reportRepository.findByWalkId(42)).thenReturn(Optional.of(prior));
+        when(reportWriter.refreshRule(eq(42), any(), eq("GOOD"))).thenAnswer(invocation -> {
+            WalkReportService.ReportContent refreshed = invocation.getArgument(1);
+            prior.setHeadline(refreshed.headline());
+            prior.setSummary(refreshed.summary());
+            prior.setTips(refreshed.encodedTips());
+            prior.setLevel(invocation.getArgument(2));
+            return prior;
+        });
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getSource()).isEqualTo("RULE");
+        assertThat(response.getSummary()).contains("1.8km", "32분").doesNotContain("0.0km");
+        verify(llmClient, never()).complete(anyString(), anyList());
+        verify(reportWriter).refreshRule(eq(42), any(), eq("GOOD"));
+    }
+
+        // DB에 없는 walkId는 LLM을 호출하지 않고 거부하는지 검증합니다.
+        @Test
+        void 존재하지_않는_walkId는_모델을_호출하지_않는다() {
+            when(walkRepository.findReportSourceById(404)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.getOrCreate(new WalkReportRequestDTO(404)))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Not your walk");
+                    .hasMessage("UserPetWalk not found");
 
         verify(llmClient, never()).complete(anyString(), anyList());
     }
@@ -131,7 +177,7 @@ class WalkReportServiceTest {
                 .thenReturn("{\"headline\":\"다시 산책했어요\",\"summary\":\"오늘도 걸었어요.\","
                         + "\"tips\":[\"물을 주세요\"]}");
 
-        var response = service.getOrCreate(new WalkReportRequestDTO(3, 42));
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
 
         assertThat(response.getSource()).isEqualTo("AI");
         verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("AI"), eq("report-model"));
@@ -146,13 +192,14 @@ class WalkReportServiceTest {
                 prior.setCreatedAt(LocalDateTime.now().minusDays(2));
                 when(reportRepository.findByWalkId(42)).thenReturn(Optional.of(prior));
                 when(llmClient.complete(eq("report-model"), anyList())).thenThrow(new IllegalStateException("offline"));
+                when(reportWriter.refreshRule(eq(42), any(), eq("GOOD"))).thenReturn(prior);
                 doAnswer(invocation -> {
                         prior.setCreatedAt(LocalDateTime.now());
                         return null;
                 }).when(reportWriter).markRetryAttempt(42);
 
-                assertThat(service.getOrCreate(new WalkReportRequestDTO(3, 42)).getSource()).isEqualTo("RULE");
-                assertThat(service.getOrCreate(new WalkReportRequestDTO(3, 42)).getSource()).isEqualTo("RULE");
+                assertThat(service.getOrCreate(new WalkReportRequestDTO(42)).getSource()).isEqualTo("RULE");
+                assertThat(service.getOrCreate(new WalkReportRequestDTO(42)).getSource()).isEqualTo("RULE");
 
                 verify(reportWriter).markRetryAttempt(42);
                 verify(llmClient).complete(eq("report-model"), anyList());
@@ -169,5 +216,13 @@ class WalkReportServiceTest {
         report.setSource(source);
         report.setCreatedAt(LocalDateTime.now());
         return report;
+    }
+
+    private static UserPetWalk historyWalk(Integer id, LocalDateTime startAt, Integer distance) {
+        UserPetWalk historyWalk = mock(UserPetWalk.class);
+        when(historyWalk.getId()).thenReturn(id);
+        when(historyWalk.getStartAt()).thenReturn(startAt);
+        when(historyWalk.getDistance()).thenReturn(distance);
+        return historyWalk;
     }
 }

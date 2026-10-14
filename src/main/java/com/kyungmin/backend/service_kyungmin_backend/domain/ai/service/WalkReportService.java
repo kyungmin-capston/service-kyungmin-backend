@@ -70,16 +70,21 @@ public class WalkReportService {
 		this.systemPrompt = systemPrompt;
 	}
 
-	/** 산책 소유권을 확인하고, 캐시 조회 또는 생성 후 리포트를 반환합니다. */
+	/** walkId로 산책을 조회하고, 캐시 조회 또는 생성 후 리포트를 반환합니다. */
 	public WalkReportResponseDTO getOrCreate(WalkReportRequestDTO request) {
-		// 먼저 소유자를 확인해 다른 사용자의 산책 데이터가 LLM이나 응답으로 전달되지 않게 합니다.
-		UserPetWalk walk = loadOwnedWalk(request.getWalkId(), request.getUserId());
+		// 클라이언트는 식별자만 보내고, 원본 산책 수치와 펫 정보는 서버 DB에서 읽습니다.
+		UserPetWalk walk = loadWalk(request.getWalkId());
 		// 거리·시간·최근 기록 등 모델이 사용할 숫자는 DB 값을 기준으로 서버에서 계산합니다.
 		WalkFacts facts = buildFacts(walk);
 		Optional<WalkAiReport> stored = reportRepository.findByWalkId(walk.getId());
 		// 이미 AI 결과가 있거나 RULE 재시도 간격이 지나지 않았다면 저장된 결과를 재사용합니다.
 		if (stored.isPresent() && !shouldRetry(stored.get())) {
-			return toResponse(stored.get(), walk);
+			if ("RULE".equals(stored.get().getSource())) {
+				// 저장된 템플릿 문구는 최신 facts로 갱신하되, LLM 재시도 시각은 변경하지 않습니다.
+				WalkAiReport refreshed = reportWriter.refreshRule(walk.getId(), ruleBasedReport(facts), facts.level());
+				return toResponse(refreshed, walk, facts);
+			}
+			return toResponse(stored.get(), walk, facts);
 		}
 
 		ReportContent content;
@@ -94,7 +99,7 @@ public class WalkReportService {
 			if (stored.isPresent()) {
 				// 기존 RULE이 있으면 템플릿 결과는 유지하고 다음 AI 재시도를 24시간 뒤로 미룹니다.
 				reportWriter.markRetryAttempt(walk.getId());
-				return toResponse(stored.get(), walk);
+				return toResponse(stored.get(), walk, facts);
 			}
 			// 첫 생성부터 실패한 경우에는 숫자를 직접 계산한 규칙 기반 문구를 반환합니다.
 			content = ruleBasedReport(facts);
@@ -105,35 +110,29 @@ public class WalkReportService {
 			// 생성이 끝난 뒤에만 짧은 저장 트랜잭션을 열어 AI 호출 중 DB 락을 잡지 않습니다.
 			WalkAiReport saved = reportWriter.upsert(walk.getId(), content, facts.level(), source,
 					source.equals("AI") ? llmProperties.reportModel() : null);
-			return toResponse(saved, walk);
+			return toResponse(saved, walk, facts);
 		} catch (DataIntegrityViolationException exception) {
 			// 동시 요청의 unique walk_id 충돌이면 먼저 저장된 리포트를 읽어 같은 결과를 돌려줍니다.
 			WalkAiReport concurrent = reportRepository.findByWalkId(walk.getId())
 					.orElseThrow(() -> exception);
-			return toResponse(concurrent, walk);
+			return toResponse(concurrent, walk, facts);
 		}
 	}
 
 	/** 이미 저장된 리포트만 읽습니다. 없는 경우 LLM을 호출하지 않고 빈 Optional을 반환합니다. */
-	public Optional<WalkReportResponseDTO> findExisting(Integer walkId, Integer userId) {
+	public Optional<WalkReportResponseDTO> findExisting(Integer walkId) {
 		Optional<WalkAiReport> report = reportRepository.findByWalkId(walkId);
 		if (report.isEmpty()) {
 			return Optional.empty();
 		}
 		UserPetWalk walk = report.get().getWalk();
-		if (!walk.getPet().getUser().getId().equals(userId)) {
-			throw new IllegalArgumentException("Not your walk");
-		}
-		return Optional.of(toResponse(report.get(), walk));
+		return Optional.of(toResponse(report.get(), walk, buildFacts(walk)));
 	}
 
-	// 산책·펫·사용자 관계를 한 번에 읽고, 리포트 생성 전에 요청 사용자가 실제 소유자인지 확인합니다.
-	private UserPetWalk loadOwnedWalk(Integer walkId, Integer userId) {
+	// walkId에 해당하는 산책과 펫 정보를 조회합니다. 기록이 없으면 생성할 수 없습니다.
+	private UserPetWalk loadWalk(Integer walkId) {
 		UserPetWalk walk = walkRepository.findReportSourceById(walkId)
 				.orElseThrow(() -> new IllegalArgumentException("UserPetWalk not found"));
-		if (!walk.getPet().getUser().getId().equals(userId)) {
-			throw new IllegalArgumentException("Not your walk");
-		}
 		return walk;
 	}
 
@@ -145,22 +144,28 @@ public class WalkReportService {
 		// DB 거리는 미터 단위이므로 킬로미터로 변환하며, 평균 속도는 km/h로 환산합니다.
 		double distanceKm = walk.getDistance() / 1000.0;
 		double speedKmh = distanceKm / (minutes / 60.0);
-		// 날짜 범위 조회 결과에서 현재 산책은 빼 과거 기록만 평균 비교에 사용합니다.
+		// 현재 산책 시작 시각 직전의 정확히 7일을 대상으로 조회 후보를 가져옵니다.
+		LocalDateTime windowStart = walk.getStartAt().minusDays(7);
 		List<UserPetWalk> recent = walkRepository.findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
-						pet.getId(), walk.getWalkDate().minusDays(7), walk.getWalkDate())
+						pet.getId(), windowStart.toLocalDate(), walk.getWalkDate())
 				.stream()
 				.filter(candidate -> !candidate.getId().equals(walk.getId()))
+				.filter(candidate -> !candidate.getStartAt().isBefore(windowStart)
+						&& candidate.getStartAt().isBefore(walk.getStartAt()))
 				.toList();
 
 		// 비교 기록이 없거나 평균 거리가 0이면 비교 수치가 없다는 의미로 null을 유지합니다.
-		Double averageKm = recent.isEmpty() ? null
-				: recent.stream().mapToInt(UserPetWalk::getDistance).average().orElse(0) / 1000.0;
+		Double averageMeters = recent.isEmpty() ? null
+				: recent.stream().mapToInt(UserPetWalk::getDistance).average().orElse(0);
+		Double averageKm = averageMeters == null ? null : averageMeters / 1000.0;
 		// 평균 대비 변화율은 서버에서 반올림해 계산하므로 모델이 임의로 산출하지 않습니다.
-		Integer differencePercent = averageKm == null || averageKm == 0 ? null
-				: (int) Math.round((distanceKm - averageKm) / averageKm * 100);
+		Integer differencePercent = averageMeters == null || averageMeters == 0 ? null
+				: (int) Math.round((walk.getDistance() - averageMeters) / averageMeters * 100);
 
-		return new WalkFacts(pet.getPetName(), distanceKm, minutes, speedKmh, recent.size(), averageKm,
-			differencePercent, pet.getPetWeight(), ageText(pet.getPetBirth()), level(minutes, differencePercent));
+		return new WalkFacts(pet.getPetName(), walk.getDistance(), walk.getAverageSpeed(), walk.getStartAt(),
+				walk.getEndAt(), walk.getWalkDate(), distanceKm, minutes, speedKmh, recent.size(), averageMeters,
+				averageKm, differencePercent, pet.getPetWeight(), ageText(pet.getPetBirth()),
+				level(minutes, differencePercent));
 	}
 
 	// 카드 색상과 문구 톤에 사용할 level은 AI 응답이 아니라 고정 기준으로 판정합니다.
@@ -178,14 +183,16 @@ public class WalkReportService {
 	private ReportContent generateReport(WalkFacts facts) throws IOException {
 		Map<String, Object> values = new LinkedHashMap<>();
 		values.put("petName", facts.petName());
-		values.put("todayDistanceKm", roundToOneDecimal(facts.distanceKm()));
+		values.put("todayDistanceMeters", facts.distanceMeters());
+		values.put("todayDistanceKm", roundToTwoDecimals(facts.distanceKm()));
 		values.put("todayMinutes", facts.minutes());
 		values.put("todaySpeedKmh", roundToOneDecimal(facts.speedKmh()));
 		if (facts.recentWalkCount() > 0) {
 			// 과거 기록이 있을 때만 비교 키를 넣어 첫 산책에서 잘못된 비교를 유도하지 않습니다.
 			values.put("recent7DaysWalkCount", facts.recentWalkCount());
 			if (facts.averageDistanceKm() != null) {
-				values.put("recent7DaysAvgDistanceKm", roundToOneDecimal(facts.averageDistanceKm()));
+				values.put("recent7DaysAvgDistanceMeters", roundToOneDecimal(facts.averageDistanceMeters()));
+				values.put("recent7DaysAvgDistanceKm", roundToTwoDecimals(facts.averageDistanceKm()));
 			}
 			if (facts.differencePercent() != null) {
 				values.put("diffPercentVsAvg", facts.differencePercent());
@@ -207,7 +214,8 @@ public class WalkReportService {
 					.replace("{{FACTS_JSON}}", factsJson);
 		}
 		String raw = llmClient.complete(llmProperties.reportModel(), List.of(LlmMessage.system(prompt)));
-		return parseReport(raw);
+		ReportContent generated = parseReport(raw);
+		return new ReportContent(generated.headline(), buildSummary(facts, generated.summary()), generated.tips());
 	}
 
 	// 모델 JSON을 읽고 필수 필드, 위험 표현, 팁 개수와 글자 수를 검사합니다.
@@ -219,9 +227,9 @@ public class WalkReportService {
 		JsonNode root = objectMapper.readTree(json);
 		String headline = requiredText(root, "headline");
 		String summary = requiredText(root, "summary");
-		if (containsUnsafeTerm(headline) || containsUnsafeTerm(summary)) {
+		if (containsUnsafeTerm(headline) || containsUnsafeTerm(summary) || containsDigit(summary)) {
 			// 제목이나 요약의 검증 실패는 부분 사용하지 않고 상위에서 RULE 생성으로 전환합니다.
-			throw new IllegalArgumentException("Unsafe content in walk report");
+			throw new IllegalArgumentException("Unsafe or numeric content in walk report");
 		}
 
 		List<String> tips = new ArrayList<>();
@@ -250,26 +258,64 @@ public class WalkReportService {
 			case "HIGH" -> "오늘은 많이 걸었어요!";
 			default -> "알맞은 산책이었어요";
 		};
-		String summary = String.format("오늘 %.1fkm를 %d분 동안 걸었어요.", facts.distanceKm(), facts.minutes());
-		if (facts.differencePercent() != null) {
-			summary += facts.differencePercent() >= 0
-					? String.format(" 최근 7일 평균보다 %d%% 더 걸었어요.", facts.differencePercent())
-					: String.format(" 최근 7일 평균보다 %d%% 적게 걸었어요.", -facts.differencePercent());
-		}
-		List<String> tips = facts.level().equals("HIGH")
-				? List.of("물을 충분히 주고 푹 쉬게 해 주세요", "발바닥 패드를 확인해 주세요")
-				: List.of("귀가 후 물을 챙겨 주세요");
+		String summary = buildSummary(facts, "산책을 꾸준히 이어가고 있어요.");
+		// LLM이 실패해도 산책 강도에 맞는 여러 행동 팁을 안내합니다.
+		List<String> tips = switch (facts.level()) {
+			case "LOW" -> List.of(
+					"반려견의 속도에 맞춰 여유 있게 산책해 주세요",
+					"산책 후 편히 쉴 수 있도록 시간을 챙겨 주세요");
+			case "HIGH" -> List.of(
+					"귀가 후 물을 충분히 마실 수 있게 해 주세요",
+					"오늘은 무리한 활동보다 충분한 휴식을 권해요",
+					"발바닥 패드와 발가락 사이를 확인해 주세요");
+			default -> List.of(
+					"귀가 후 물을 챙겨 주세요",
+					"발바닥과 발가락 사이에 상처나 이물질이 없는지 살펴봐 주세요",
+					"산책 후 편하게 쉴 수 있는 시간을 마련해 주세요");
+		};
 		return new ReportContent(headline, summary, tips);
 	}
 
+	// 측정 수치와 평균 비교는 서버가 확정하고, 숫자가 없는 AI 코멘트만 뒤에 덧붙입니다.
+	private String buildSummary(WalkFacts facts, String narrative) {
+		StringBuilder summary = new StringBuilder();
+		summary.append(String.format(Locale.ROOT, "오늘 %s를 %d분 동안 걸었어요. 평균 속도는 %.1fkm/h예요.",
+				formatDistance(facts.distanceMeters()), facts.minutes(), facts.speedKmh()));
+
+		if (facts.averageDistanceKm() != null && facts.differencePercent() != null) {
+			String averageDistance = formatDistance(facts.averageDistanceMeters());
+			if (facts.differencePercent() > 0) {
+				summary.append(String.format(Locale.ROOT, " 최근 7일 %d회 산책 평균(%s)보다 %d%% 더 걸었어요.",
+						facts.recentWalkCount(), averageDistance, facts.differencePercent()));
+			} else if (facts.differencePercent() < 0) {
+				summary.append(String.format(Locale.ROOT, " 최근 7일 %d회 산책 평균(%s)보다 %d%% 적게 걸었어요.",
+						facts.recentWalkCount(), averageDistance, -facts.differencePercent()));
+			} else {
+				summary.append(String.format(Locale.ROOT, " 최근 7일 %d회 산책 평균(%s)과 비슷한 거리였어요.",
+						facts.recentWalkCount(), averageDistance));
+			}
+		}
+
+		if (narrative != null && !narrative.isBlank()) {
+			summary.append(' ').append(narrative.trim());
+		}
+		return limitLength(summary.toString(), 300);
+	}
+
 	// DB에 파이프로 저장된 팁을 API 배열로 복원하고, 서버 고정 disclaimer를 함께 반환합니다.
-	private WalkReportResponseDTO toResponse(WalkAiReport report, UserPetWalk walk) {
+	private WalkReportResponseDTO toResponse(WalkAiReport report, UserPetWalk walk, WalkFacts facts) {
 		UserPet pet = walk.getPet();
 		List<String> tips = report.getTips() == null || report.getTips().isBlank()
 				? List.of()
 				: List.of(report.getTips().split("\\|", -1));
+		String factualSummary = buildSummary(facts, "");
+		String summary = report.getSummary();
+		// 구버전 캐시 요약에 현재 facts가 없으면 사실 문장만 반환해 오래된 수치가 노출되지 않게 합니다.
+		if (summary == null || !summary.startsWith(factualSummary)) {
+			summary = factualSummary;
+		}
 		return new WalkReportResponseDTO(walk.getId(), pet.getId(), pet.getPetName(), report.getHeadline(),
-				report.getSummary(), tips, report.getLevel(), report.getSource(), DISCLAIMER);
+				summary, tips, report.getLevel(), report.getSource(), DISCLAIMER);
 	}
 
 	// AI 리포트는 재호출하지 않고, RULE 리포트만 마지막 생성/재시도 시각으로부터 24시간 후 재시도합니다.
@@ -305,9 +351,26 @@ public class WalkReportService {
 		return UNSAFE_TERMS.stream().anyMatch(normalized::contains);
 	}
 
+	// 요약의 수치는 서버가 facts 문장으로 붙이므로 AI가 별도 숫자를 만들지 않았는지 확인합니다.
+	private boolean containsDigit(String text) {
+		return text.codePoints().anyMatch(Character::isDigit);
+	}
+
 	// facts를 소수 첫째 자리까지 반올림해 모델 입력의 불필요한 정밀도를 줄입니다.
 	private static double roundToOneDecimal(double value) {
 		return Math.round(value * 10.0) / 10.0;
+	}
+
+	// 1km 미만의 짧은 거리도 0.0km로 뭉개지지 않도록 미터 단위로 표시합니다.
+	private static String formatDistance(double distanceMeters) {
+		if (distanceMeters < 1000) {
+			return String.format(Locale.ROOT, "%.0fm", distanceMeters);
+		}
+		return String.format(Locale.ROOT, "%.1fkm", distanceMeters / 1000.0);
+	}
+
+	private static double roundToTwoDecimals(double value) {
+		return Math.round(value * 100.0) / 100.0;
 	}
 
 	// 문자열 길이는 UTF-16 단위가 아닌 Unicode 코드 포인트 수로 제한합니다.
@@ -319,10 +382,16 @@ public class WalkReportService {
 	// 프롬프트·규칙 생성기가 공유하는 서버 계산값이며, API에 바로 노출하지는 않습니다.
 	private record WalkFacts(
 			String petName,
+			int distanceMeters,
+			int averageSpeed,
+			LocalDateTime startAt,
+			LocalDateTime endAt,
+			LocalDate walkDate,
 			double distanceKm,
 			long minutes,
 			double speedKmh,
 			int recentWalkCount,
+			Double averageDistanceMeters,
 			Double averageDistanceKm,
 			Integer differencePercent,
 			Integer weightKg,

@@ -38,6 +38,21 @@ public class WalkReportWriter {
         return reportRepository.saveAndFlush(report);
     }
 
+    // 기존 RULE 리포트 문구만 최신 facts로 다시 만들며, AI 재시도 기준 시각은 보존합니다.
+    @Transactional
+    public WalkAiReport refreshRule(Integer walkId, WalkReportService.ReportContent content, String level) {
+        WalkAiReport report = reportRepository.findByWalkId(walkId)
+                .orElseThrow(() -> new IllegalArgumentException("Walk report not found"));
+        if (!"RULE".equals(report.getSource())) {
+            return report;
+        }
+        report.setHeadline(content.headline());
+        report.setSummary(content.summary());
+        report.setTips(content.encodedTips());
+        report.setLevel(level);
+        return reportRepository.saveAndFlush(report);
+    }
+
     // RULE 결과의 마지막 재시도 시각을 기록해 실패 직후 반복 호출을 막습니다.
     @Transactional
     public void markRetryAttempt(Integer walkId) {
