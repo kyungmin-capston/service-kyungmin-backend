@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -26,6 +27,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.pet.mapper.UserPetWa
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetWalkRepository;
 
+/** 월별 산책 집계, 상세 응답, 예외 및 경계값에 관한 서비스 규칙을 검증한다. */
 @ExtendWith(MockitoExtension.class)
 class UserPetWalkServiceTest {
 
@@ -49,6 +51,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("산책이 없는 달은 합계를 0으로, 일별 통계를 빈 목록으로 반환한다")
     void returnsZeroSummaryWhenMonthHasNoWalks() {
         when(petRepository.findByIdAndDeletedAtIsNull(1)).thenReturn(Optional.of(pet));
         when(walkRepository.findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
@@ -66,6 +69,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("산책 한 건의 거리, 시간, 속도와 예상 칼로리를 집계한다")
     void summarizesSingleWalk() {
         UserPetWalk walk = walk(11, LocalDate.of(2026, 10, 2), 1_000, 4, 900);
         when(petRepository.findByIdAndDeletedAtIsNull(1)).thenReturn(Optional.of(pet));
@@ -84,7 +88,9 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("여러 날짜의 산책을 일별로 묶고 개별 반올림 칼로리를 합산한다")
     void aggregatesMultipleWalksByDayAndSumsRoundedIndividualCalories() {
+        // Given
         UserPetWalk first = walk(11, LocalDate.of(2026, 10, 2), 1_000, 4, 600);
         UserPetWalk second = walk(12, LocalDate.of(2026, 10, 2), 2_000, 6, 1_800);
         UserPetWalk third = walk(13, LocalDate.of(2026, 10, 3), 500, 5, 300);
@@ -93,8 +99,10 @@ class UserPetWalkServiceTest {
                 1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
                 .thenReturn(List.of(first, second, third));
 
+        // When
         PetWalkSummaryResponseDTO result = service.getWalkSummary(1, 2026, 10);
 
+        // Then
         assertThat(result.getWalkCount()).isEqualTo(3);
         assertThat(result.getTotalDistanceMeters()).isEqualTo(3_500);
         assertThat(result.getTotalDurationSeconds()).isEqualTo(2_700);
@@ -106,6 +114,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("음수 거리와 역전된 산책 시간은 집계에서 0으로 처리한다")
     void ignoresInvalidDistanceAndDurationValues() {
         UserPetWalk invalid = walk(11, LocalDate.of(2026, 10, 2), -100, 4, -60);
         when(petRepository.findByIdAndDeletedAtIsNull(1)).thenReturn(Optional.of(pet));
@@ -122,6 +131,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("속도가 0인 산책은 평균 속도 계산에서만 제외한다")
     void excludesZeroSpeedOnlyFromAverageSpeedCalculation() {
         UserPetWalk zeroSpeed = walk(11, LocalDate.of(2026, 10, 2), 1_000, 0, 600);
         UserPetWalk validSpeed = walk(12, LocalDate.of(2026, 10, 2), 1_000, 4, 900);
@@ -140,6 +150,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("현재 반려동물 체중이 없으면 예상 칼로리를 null로 반환한다")
     void returnsNullCaloriesWhenCurrentPetWeightIsMissing() {
         pet.setPetWeight(null);
         UserPetWalk walk = walk(11, LocalDate.of(2026, 10, 2), 1_000, 4, 600);
@@ -152,6 +163,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("칼로리 합계가 정수 범위를 넘으면 Integer 최댓값으로 제한한다")
     void capsCalorieSumInsteadOfOverflowingInteger() {
         pet.setPetWeight(Integer.MAX_VALUE);
         UserPetWalk first = walk(11, LocalDate.of(2026, 10, 2), Integer.MAX_VALUE, 4, 600);
@@ -166,6 +178,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("기존 산책 상세 필드를 유지하면서 예상 칼로리를 추가한다")
     void addsEstimatedCaloriesToExistingWalkDetailResponse() {
         UserPetWalk walk = walk(11, LocalDate.of(2026, 10, 2), 1_000, 4, 600);
         when(walkRepository.findById(11)).thenReturn(Optional.of(walk));
@@ -178,6 +191,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("요청한 반려동물과 월의 시작일부터 마지막 날까지만 조회한다")
     void queriesOnlyRequestedPetAndMonth() {
         when(petRepository.findByIdAndDeletedAtIsNull(1)).thenReturn(Optional.of(pet));
         when(walkRepository.findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
@@ -191,7 +205,9 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("유효 범위를 벗어난 연도와 월은 HTTP 400 예외를 발생시킨다")
     void rejectsInvalidPeriod() {
+        // When / Then
         assertThatThrownBy(() -> service.getWalkSummary(1, 2026, 13))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
@@ -204,6 +220,7 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("반려동물이 존재하지 않으면 HTTP 404 예외를 발생시킨다")
     void returnsNotFoundWhenPetDoesNotExist() {
         when(petRepository.findByIdAndDeletedAtIsNull(99)).thenReturn(Optional.empty());
 

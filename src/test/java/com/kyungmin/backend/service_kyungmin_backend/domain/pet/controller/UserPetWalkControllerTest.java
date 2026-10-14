@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSummaryResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
 
+/** 월별 산책 종합 기록 API의 요청 바인딩, JSON 응답과 HTTP 오류 매핑을 검증한다. */
 class UserPetWalkControllerTest {
 
     private UserPetWalkService service;
@@ -32,6 +34,7 @@ class UserPetWalkControllerTest {
     }
 
     @Test
+    @DisplayName("유효한 연도와 월로 조회하면 월별 산책 통계를 JSON으로 반환한다")
     void returnsMonthlyWalkSummary() throws Exception {
         PetWalkSummaryResponseDTO response = new PetWalkSummaryResponseDTO(
                 7, 2026, 10, 3, 4_200, 3_600, 4.2, 51, List.of());
@@ -48,6 +51,7 @@ class UserPetWalkControllerTest {
     }
 
     @Test
+    @DisplayName("필수 월 파라미터가 없으면 Service 호출 없이 HTTP 400을 반환한다")
     void returnsBadRequestWhenRequiredParameterIsMissing() throws Exception {
         mockMvc.perform(get("/api/pet-walks/pet/7/summary")
                         .param("year", "2026"))
@@ -57,6 +61,7 @@ class UserPetWalkControllerTest {
     }
 
     @Test
+    @DisplayName("Service가 유효하지 않은 월을 거부하면 HTTP 400을 반환한다")
     void returnsBadRequestForInvalidPeriod() throws Exception {
         when(service.getWalkSummary(7, 2026, 13))
                 .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다."));
@@ -70,6 +75,7 @@ class UserPetWalkControllerTest {
     }
 
     @Test
+    @DisplayName("Service가 범위를 벗어난 연도를 거부하면 HTTP 400을 반환한다")
     void returnsBadRequestForOutOfRangeYear() throws Exception {
         when(service.getWalkSummary(7, 1_000_000_000, 10))
                 .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다."));
@@ -83,6 +89,7 @@ class UserPetWalkControllerTest {
     }
 
     @Test
+    @DisplayName("월 파라미터가 숫자가 아니면 Service 호출 없이 HTTP 400을 반환한다")
     void returnsBadRequestForNonNumericMonth() throws Exception {
         mockMvc.perform(get("/api/pet-walks/pet/7/summary")
                         .param("year", "2026")
@@ -93,6 +100,7 @@ class UserPetWalkControllerTest {
     }
 
     @Test
+    @DisplayName("반려동물을 찾을 수 없으면 HTTP 404를 반환한다")
     void returnsNotFoundWhenPetDoesNotExist() throws Exception {
         when(service.getWalkSummary(99, 2026, 10))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Pet not found"));
