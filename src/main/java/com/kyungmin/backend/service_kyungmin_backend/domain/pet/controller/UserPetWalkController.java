@@ -11,9 +11,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSavePointRequestDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSummaryResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
@@ -64,8 +64,8 @@ public class UserPetWalkController {
     }
 
     @GetMapping("/pet/{petId}/summary")
-    @Operation(summary = "반려견 월별 산책 종합 기록", description = "특정 반려견의 월별 합계와 일별 산책 통계를 조회합니다.")
-    public PetWalkSummaryResponseDTO getWalkSummary(
+    @Operation(summary = "반려견 일별 산책 통계", description = "특정 반려견의 해당 월 날짜별 산책 통계를 조회합니다.")
+    public List<PetWalkDailySummaryDTO> getWalkSummary(
             @PathVariable("petId") Integer petId,
             @RequestParam("year") int year,
             @RequestParam("month") int month) {

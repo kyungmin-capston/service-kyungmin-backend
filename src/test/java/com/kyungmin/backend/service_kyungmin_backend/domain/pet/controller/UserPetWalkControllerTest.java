@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.time.LocalDate;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,10 +19,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSummaryResponseDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
 
-/** 월별 산책 종합 기록 API의 요청 바인딩, JSON 응답과 HTTP 오류 매핑을 검증한다. */
+/** 월 범위의 일별 산책 통계 API 요청 바인딩, JSON 배열과 HTTP 오류 매핑을 검증한다. */
 class UserPetWalkControllerTest {
 
     private UserPetWalkService service;
@@ -34,20 +35,34 @@ class UserPetWalkControllerTest {
     }
 
     @Test
-    @DisplayName("유효한 연도와 월로 조회하면 월별 산책 통계를 JSON으로 반환한다")
-    void returnsMonthlyWalkSummary() throws Exception {
-        PetWalkSummaryResponseDTO response = new PetWalkSummaryResponseDTO(
-                7, 2026, 10, 3, 4_200, 3_600, 4.2, 51, List.of());
-        when(service.getWalkSummary(7, 2026, 10)).thenReturn(response);
+    @DisplayName("유효한 연도와 월로 조회하면 일별 산책 통계를 JSON 배열로 반환한다")
+    void returnsDailyWalkSummaries() throws Exception {
+        PetWalkDailySummaryDTO daily = new PetWalkDailySummaryDTO(
+                LocalDate.of(2026, 10, 2), 3, 4_200, 3_600, 4.2, 51);
+        when(service.getWalkSummary(7, 2026, 10)).thenReturn(List.of(daily));
 
         mockMvc.perform(get("/api/pet-walks/pet/7/summary")
                         .param("year", "2026")
                         .param("month", "10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.petId").value(7))
-                .andExpect(jsonPath("$.walkCount").value(3))
-                .andExpect(jsonPath("$.totalDistanceMeters").value(4_200))
-                .andExpect(jsonPath("$.estimatedCaloriesKcal").value(51));
+                .andExpect(jsonPath("$[0].walkDate").exists())
+                .andExpect(jsonPath("$[0].walkCount").value(3))
+                .andExpect(jsonPath("$[0].totalDistanceMeters").value(4_200))
+                .andExpect(jsonPath("$[0].totalDurationSeconds").value(3_600))
+                .andExpect(jsonPath("$[0].averageSpeedKmh").value(4.2))
+                .andExpect(jsonPath("$[0].estimatedCaloriesKcal").value(51));
+    }
+
+    @Test
+    @DisplayName("산책 기록이 없는 월은 빈 JSON 배열을 반환한다")
+    void returnsEmptyArrayWhenMonthHasNoWalks() throws Exception {
+        when(service.getWalkSummary(7, 2026, 10)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/pet-walks/pet/7/summary")
+                        .param("year", "2026")
+                        .param("month", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
     }
 
     @Test

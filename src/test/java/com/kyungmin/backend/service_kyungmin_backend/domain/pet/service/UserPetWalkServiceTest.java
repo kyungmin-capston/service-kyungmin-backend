@@ -20,14 +20,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkResponseDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSummaryResponseDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.mapper.UserPetWalkMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetWalkRepository;
 
-/** 월별 산책 집계, 상세 응답, 예외 및 경계값에 관한 서비스 규칙을 검증한다. */
+/** 일별 산책 집계, 상세 응답, 예외 및 경계값에 관한 서비스 규칙을 검증한다. */
 @ExtendWith(MockitoExtension.class)
 class UserPetWalkServiceTest {
 
@@ -51,21 +51,16 @@ class UserPetWalkServiceTest {
     }
 
     @Test
-    @DisplayName("산책이 없는 달은 합계를 0으로, 일별 통계를 빈 목록으로 반환한다")
-    void returnsZeroSummaryWhenMonthHasNoWalks() {
+    @DisplayName("산책이 없는 달은 일별 통계를 빈 목록으로 반환한다")
+    void returnsEmptyDailySummariesWhenMonthHasNoWalks() {
         when(petRepository.findByIdAndDeletedAtIsNull(1)).thenReturn(Optional.of(pet));
         when(walkRepository.findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
                 1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
                 .thenReturn(List.of());
 
-        PetWalkSummaryResponseDTO result = service.getWalkSummary(1, 2026, 10);
+        List<PetWalkDailySummaryDTO> result = service.getWalkSummary(1, 2026, 10);
 
-        assertThat(result.getWalkCount()).isZero();
-        assertThat(result.getTotalDistanceMeters()).isZero();
-        assertThat(result.getTotalDurationSeconds()).isZero();
-        assertThat(result.getAverageSpeedKmh()).isZero();
-        assertThat(result.getEstimatedCaloriesKcal()).isZero();
-        assertThat(result.getDailySummaries()).isEmpty();
+        assertThat(result).isEmpty();
     }
 
     @Test
@@ -77,14 +72,15 @@ class UserPetWalkServiceTest {
                 1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
                 .thenReturn(List.of(walk));
 
-        PetWalkSummaryResponseDTO result = service.getWalkSummary(1, 2026, 10);
+        List<PetWalkDailySummaryDTO> result = service.getWalkSummary(1, 2026, 10);
 
-        assertThat(result.getWalkCount()).isEqualTo(1);
-        assertThat(result.getTotalDistanceMeters()).isEqualTo(1_000);
-        assertThat(result.getTotalDurationSeconds()).isEqualTo(900);
-        assertThat(result.getAverageSpeedKmh()).isEqualTo(4.0);
-        assertThat(result.getEstimatedCaloriesKcal()).isEqualTo(12);
-        assertThat(result.getDailySummaries()).hasSize(1);
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().getWalkDate()).isEqualTo(LocalDate.of(2026, 10, 2));
+        assertThat(result.getFirst().getWalkCount()).isEqualTo(1);
+        assertThat(result.getFirst().getTotalDistanceMeters()).isEqualTo(1_000);
+        assertThat(result.getFirst().getTotalDurationSeconds()).isEqualTo(900);
+        assertThat(result.getFirst().getAverageSpeedKmh()).isEqualTo(4.0);
+        assertThat(result.getFirst().getEstimatedCaloriesKcal()).isEqualTo(12);
     }
 
     @Test
@@ -100,17 +96,21 @@ class UserPetWalkServiceTest {
                 .thenReturn(List.of(first, second, third));
 
         // When
-        PetWalkSummaryResponseDTO result = service.getWalkSummary(1, 2026, 10);
+        List<PetWalkDailySummaryDTO> result = service.getWalkSummary(1, 2026, 10);
 
         // Then
-        assertThat(result.getWalkCount()).isEqualTo(3);
-        assertThat(result.getTotalDistanceMeters()).isEqualTo(3_500);
-        assertThat(result.getTotalDurationSeconds()).isEqualTo(2_700);
-        assertThat(result.getAverageSpeedKmh()).isEqualTo(5.1);
-        assertThat(result.getEstimatedCaloriesKcal()).isEqualTo(42);
-        assertThat(result.getDailySummaries()).hasSize(2);
-        assertThat(result.getDailySummaries().getFirst().getWalkCount()).isEqualTo(2);
-        assertThat(result.getDailySummaries().getFirst().getEstimatedCaloriesKcal()).isEqualTo(36);
+        assertThat(result).hasSize(2);
+        assertThat(result.getFirst().getWalkDate()).isEqualTo(LocalDate.of(2026, 10, 2));
+        assertThat(result.getFirst().getWalkCount()).isEqualTo(2);
+        assertThat(result.getFirst().getTotalDistanceMeters()).isEqualTo(3_000);
+        assertThat(result.getFirst().getTotalDurationSeconds()).isEqualTo(2_400);
+        assertThat(result.getFirst().getAverageSpeedKmh()).isEqualTo(5.1);
+        assertThat(result.getFirst().getEstimatedCaloriesKcal()).isEqualTo(36);
+        assertThat(result.get(1).getWalkDate()).isEqualTo(LocalDate.of(2026, 10, 3));
+        assertThat(result.get(1).getWalkCount()).isEqualTo(1);
+        assertThat(result.get(1).getTotalDistanceMeters()).isEqualTo(500);
+        assertThat(result.get(1).getTotalDurationSeconds()).isEqualTo(300);
+        assertThat(result.get(1).getEstimatedCaloriesKcal()).isEqualTo(6);
     }
 
     @Test
@@ -122,12 +122,13 @@ class UserPetWalkServiceTest {
                 1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
                 .thenReturn(List.of(invalid));
 
-        PetWalkSummaryResponseDTO result = service.getWalkSummary(1, 2026, 10);
+        List<PetWalkDailySummaryDTO> result = service.getWalkSummary(1, 2026, 10);
 
-        assertThat(result.getTotalDistanceMeters()).isZero();
-        assertThat(result.getTotalDurationSeconds()).isZero();
-        assertThat(result.getAverageSpeedKmh()).isZero();
-        assertThat(result.getEstimatedCaloriesKcal()).isZero();
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().getTotalDistanceMeters()).isZero();
+        assertThat(result.getFirst().getTotalDurationSeconds()).isZero();
+        assertThat(result.getFirst().getAverageSpeedKmh()).isZero();
+        assertThat(result.getFirst().getEstimatedCaloriesKcal()).isZero();
     }
 
     @Test
@@ -140,13 +141,14 @@ class UserPetWalkServiceTest {
                 1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
                 .thenReturn(List.of(zeroSpeed, validSpeed));
 
-        PetWalkSummaryResponseDTO result = service.getWalkSummary(1, 2026, 10);
+        List<PetWalkDailySummaryDTO> result = service.getWalkSummary(1, 2026, 10);
 
-        assertThat(result.getWalkCount()).isEqualTo(2);
-        assertThat(result.getTotalDistanceMeters()).isEqualTo(2_000);
-        assertThat(result.getTotalDurationSeconds()).isEqualTo(1_500);
-        assertThat(result.getAverageSpeedKmh()).isEqualTo(4.0);
-        assertThat(result.getEstimatedCaloriesKcal()).isEqualTo(24);
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().getWalkCount()).isEqualTo(2);
+        assertThat(result.getFirst().getTotalDistanceMeters()).isEqualTo(2_000);
+        assertThat(result.getFirst().getTotalDurationSeconds()).isEqualTo(1_500);
+        assertThat(result.getFirst().getAverageSpeedKmh()).isEqualTo(4.0);
+        assertThat(result.getFirst().getEstimatedCaloriesKcal()).isEqualTo(24);
     }
 
     @Test
@@ -159,7 +161,7 @@ class UserPetWalkServiceTest {
                 1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
                 .thenReturn(List.of(walk));
 
-        assertThat(service.getWalkSummary(1, 2026, 10).getEstimatedCaloriesKcal()).isNull();
+        assertThat(service.getWalkSummary(1, 2026, 10).getFirst().getEstimatedCaloriesKcal()).isNull();
     }
 
     @Test
@@ -173,7 +175,7 @@ class UserPetWalkServiceTest {
                 1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
                 .thenReturn(List.of(first, second));
 
-        assertThat(service.getWalkSummary(1, 2026, 10).getEstimatedCaloriesKcal())
+        assertThat(service.getWalkSummary(1, 2026, 10).getFirst().getEstimatedCaloriesKcal())
                 .isEqualTo(Integer.MAX_VALUE);
     }
 

@@ -19,7 +19,6 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDaily
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSavePointRequestDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSummaryResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.PetWalkPoint;
@@ -32,7 +31,7 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserP
 import lombok.RequiredArgsConstructor;
 
 /**
- * 반려견 산책 기록의 생성, 경로 포인트 저장, 상세·목록 조회와 월별 집계를 담당한다.
+ * 반려견 산책 기록의 생성, 경로 포인트 저장, 상세·목록 조회와 일별 집계를 담당한다.
  *
  * <p>거리와 시간의 비정상 값을 집계에서 보정하고, 저장된 평균 속도와 현재
  * 반려견 체중을 이용해 통계 및 예상 소모 칼로리를 계산한다.</p>
@@ -118,15 +117,15 @@ public class UserPetWalkService {
     }
 
     /**
-     * 특정 반려견의 월 전체 통계와 날짜별 통계를 계산한다.
+     * 특정 반려견의 해당 월 날짜별 통계를 계산한다.
      *
      * @param petId 반려견 식별자
      * @param year 조회 연도(1~999,999,999)
      * @param month 조회 월(1~12)
-     * @return 월별 산책 종합 기록
+     * @return 산책한 날짜의 일별 통계 목록(기록이 없으면 빈 목록)
      */
     @Transactional(readOnly = true)
-    public PetWalkSummaryResponseDTO getWalkSummary(Integer petId, int year, int month) {
+    public List<PetWalkDailySummaryDTO> getWalkSummary(Integer petId, int year, int month) {
         YearMonth targetMonth = toTargetMonth(year, month);
 
         UserPet pet = userPetRepository.findByIdAndDeletedAtIsNull(petId)
@@ -135,13 +134,12 @@ public class UserPetWalkService {
                 .findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
                         petId, targetMonth.atDay(1), targetMonth.atEndOfMonth());
 
-        return summarizeWalks(pet, targetMonth, walks);
+        return summarizeWalksByDay(pet, walks);
     }
 
-    /** 월 전체 합계와 날짜별 합계를 같은 규칙으로 구성한다. */
-    private PetWalkSummaryResponseDTO summarizeWalks(
-            UserPet pet, YearMonth targetMonth, List<UserPetWalk> walks) {
-        List<PetWalkDailySummaryDTO> dailySummaries = walks.stream()
+    /** 조회한 산책을 날짜별로 묶어 일별 통계만 구성한다. */
+    private List<PetWalkDailySummaryDTO> summarizeWalksByDay(UserPet pet, List<UserPetWalk> walks) {
+        return walks.stream()
                 .collect(Collectors.groupingBy(
                         UserPetWalk::getWalkDate,
                         LinkedHashMap::new,
@@ -149,21 +147,6 @@ public class UserPetWalkService {
                 .entrySet().stream()
                 .map(entry -> toDailySummary(pet.getPetWeight(), entry.getKey(), entry.getValue()))
                 .toList();
-
-        long totalDistanceMeters = walks.stream().mapToLong(this::validDistanceMeters).sum();
-        long totalDurationSeconds = walks.stream().mapToLong(this::elapsedDurationSeconds).sum();
-        Integer estimatedCaloriesKcal = sumEstimatedCalories(pet.getPetWeight(), walks);
-
-        return new PetWalkSummaryResponseDTO(
-                pet.getId(),
-                targetMonth.getYear(),
-                targetMonth.getMonthValue(),
-                walks.size(),
-                totalDistanceMeters,
-                totalDurationSeconds,
-                calculateAggregateAverageSpeed(walks),
-                estimatedCaloriesKcal,
-                dailySummaries);
     }
 
     /** 같은 날짜의 산책들을 하나의 일별 통계로 합산한다. */
@@ -179,8 +162,8 @@ public class UserPetWalkService {
     }
 
     /**
-     * 상세 응답과 집계 합계가 일치하도록 각 산책을 먼저 정수 kcal로 계산해 합산한다.
-     * 산책이 없으면 0, 산책은 있지만 현재 체중이 없거나 유효하지 않으면 null을 반환한다.
+     * 상세 응답과 일별 합계가 일치하도록 각 산책을 먼저 정수 kcal로 계산해 합산한다.
+     * 빈 목록은 0, 산책은 있지만 현재 체중이 없거나 유효하지 않으면 null을 반환한다.
      */
     private Integer sumEstimatedCalories(Integer weightKg, List<UserPetWalk> walks) {
         if (walks.isEmpty()) {
@@ -199,8 +182,8 @@ public class UserPetWalkService {
     /**
      * 기존 프론트가 일시정지를 제외한 추적 시간으로 저장한 개별 평균 속도를 이용한다.
      * 각 기록의 거리/저장 속도로 활동 시간을 역산한 뒤 전체 거리/전체 활동 시간으로
-     * 월·일 평균을 계산한다. endAt-startAt은 일시정지를 포함하므로 속도 계산에는 쓰지 않는다.
-     * 저장 속도가 정수로 반올림되어 있으므로 집계 속도도 근사값이며, 0 이하 속도는
+     * 일별 평균을 계산한다. endAt-startAt은 일시정지를 포함하므로 속도 계산에는 쓰지 않는다.
+     * 저장 속도가 정수로 반올림되어 있으므로 일별 속도도 근사값이며, 0 이하 속도는
      * 활동 시간을 역산할 수 없어 평균에서 제외한다.
      */
     private double calculateAggregateAverageSpeed(List<UserPetWalk> walks) {
