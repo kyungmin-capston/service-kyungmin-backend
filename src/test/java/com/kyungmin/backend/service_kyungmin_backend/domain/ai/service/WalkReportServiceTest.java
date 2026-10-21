@@ -26,11 +26,13 @@ import org.springframework.core.io.ByteArrayResource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.WalkReportRequestDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity.DogBreed;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity.WalkAiReport;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.llm.LlmClient;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.llm.LlmMessage;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.llm.LlmProperties;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.WalkAiReportRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.DogBreedRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetWalkRepository;
@@ -39,6 +41,8 @@ class WalkReportServiceTest {
 
     private final UserPetWalkRepository walkRepository = mock(UserPetWalkRepository.class);
     private final WalkAiReportRepository reportRepository = mock(WalkAiReportRepository.class);
+    private final DogBreedRepository breedRepository = mock(DogBreedRepository.class);
+    private final DatabaseDogBreedReference dogBreedReference = new DatabaseDogBreedReference(breedRepository);
     private final WalkReportWriter reportWriter = mock(WalkReportWriter.class);
     private final LlmClient llmClient = mock(LlmClient.class);
     private final LlmProperties llmProperties = new LlmProperties(
@@ -51,9 +55,13 @@ class WalkReportServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new WalkReportService(walkRepository, reportRepository, reportWriter, llmClient,
+        service = new WalkReportService(walkRepository, reportRepository, reportWriter, dogBreedReference, llmClient,
                 llmProperties, objectMapper, new ByteArrayResource(
                         "Walk report {{FACTS_JSON}}".getBytes(StandardCharsets.UTF_8)));
+        when(breedRepository.findAll()).thenReturn(List.of(
+            dogBreed("golden-retriever", "골든 리트리버", "golden retriever|골든리트리버", "LARGE", 8, 34, "TYPICAL"),
+            dogBreed("cavalier", "카발리에 킹 찰스 스패니얼", "cavalier king charles spaniel", "SMALL", 10, 10, "TYPICAL"),
+            dogBreed("border-collie", "보더 콜리", "border collie|보더콜리", "MEDIUM", 9, 23, "HIGHER")));
         when(walkRepository.findReportSourceById(42)).thenReturn(Optional.of(walk));
         when(walkRepository.findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
                 eq(7), any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
@@ -133,6 +141,23 @@ class WalkReportServiceTest {
             .contains("\"breedReferenceStatus\":\"UNSUPPORTED_BREED\"")
             .doesNotContain("seniorReferenceStatus", "weightReferenceStatus");
         }
+
+    @Test
+    void 활동량이_높은_견종_참고값을_AI에_전달한다() {
+        when(pet.getPetBreed()).thenReturn("보더콜리");
+        when(pet.getPetWeight()).thenReturn(20);
+        when(pet.getPetBirth()).thenReturn(LocalDate.now().minusYears(4));
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"즐거운 산책이었어요.\","
+                        + "\"tips\":[\"물을 주세요\"]}");
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        ArgumentCaptor<List<LlmMessage>> messages = ArgumentCaptor.forClass(List.class);
+        verify(llmClient).complete(eq("report-model"), messages.capture());
+        assertThat(messages.getValue().get(0).content()).contains("\"breedActivityNeed\":\"HIGHER\"");
+        assertThat(response.getSummary()).contains("활동량이 높은 견종이라 컨디션에 맞춰 산책이나 놀이 시간을 더 챙겨 주세요.");
+    }
 
     @Test
     void 최근_7일_평균은_정확한_시간창의_이전_산책만_포함한다() {
@@ -256,6 +281,19 @@ class WalkReportServiceTest {
                 verify(reportWriter).markRetryAttempt(42);
                 verify(llmClient).complete(eq("report-model"), anyList());
         }
+
+    private static DogBreed dogBreed(String code, String canonical, String aliases, String size, int seniorAge,
+            int maxWeight, String activityNeed) {
+        DogBreed breed = new DogBreed();
+        breed.setBreedCode(code);
+        breed.setCanonicalName(canonical);
+        breed.setAliases(aliases);
+        breed.setSizeGroup(size);
+        breed.setSeniorAgeThresholdYears(seniorAge);
+        breed.setReferenceMaxWeightKg(maxWeight);
+        breed.setActivityNeed(activityNeed);
+        return breed;
+    }
 
     private static WalkAiReport savedReport(UserPetWalk walk, WalkReportService.ReportContent content,
             String level, String source) {

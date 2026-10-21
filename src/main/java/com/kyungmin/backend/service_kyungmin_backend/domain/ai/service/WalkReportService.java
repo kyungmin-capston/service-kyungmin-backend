@@ -47,6 +47,7 @@ public class WalkReportService {
 	private final UserPetWalkRepository walkRepository;
 	private final WalkAiReportRepository reportRepository;
 	private final WalkReportWriter reportWriter;
+	private final DatabaseDogBreedReference dogBreedReference;
 	private final LlmClient llmClient;
 	private final LlmProperties llmProperties;
 	private final ObjectMapper objectMapper;
@@ -57,6 +58,7 @@ public class WalkReportService {
 			UserPetWalkRepository walkRepository,
 			WalkAiReportRepository reportRepository,
 			WalkReportWriter reportWriter,
+			DatabaseDogBreedReference dogBreedReference,
 			LlmClient llmClient,
 			LlmProperties llmProperties,
 			ObjectMapper objectMapper,
@@ -64,6 +66,7 @@ public class WalkReportService {
 		this.walkRepository = walkRepository;
 		this.reportRepository = reportRepository;
 		this.reportWriter = reportWriter;
+		this.dogBreedReference = dogBreedReference;
 		this.llmClient = llmClient;
 		this.llmProperties = llmProperties;
 		this.objectMapper = objectMapper;
@@ -163,7 +166,7 @@ public class WalkReportService {
 				: (int) Math.round((walk.getDistance() - averageMeters) / averageMeters * 100);
 
 		Integer ageYears = ageYears(pet.getPetBirth());
-		DogBreedReference.Assessment breedAssessment = DogBreedReference.assess(pet.getPetBreed(),
+		DatabaseDogBreedReference.Assessment breedAssessment = dogBreedReference.assess(pet.getPetBreed(),
 				pet.getPetWeight(), ageYears);
 		return new WalkFacts(pet.getPetName(), walk.getDistance(), walk.getAverageSpeed(), walk.getStartAt(),
 				walk.getEndAt(), walk.getWalkDate(), distanceKm, minutes, speedKmh, recent.size(), averageMeters,
@@ -212,13 +215,14 @@ public class WalkReportService {
 			values.put("breed", facts.breed());
 		}
 		if (facts.breedAssessment() != null) {
-			DogBreedReference.Assessment assessment = facts.breedAssessment();
+			DatabaseDogBreedReference.Assessment assessment = facts.breedAssessment();
 			values.put("breedReferenceName", assessment.canonicalBreed());
 			values.put("breedSizeGroup", assessment.sizeGroup());
 			values.put("seniorAgeThresholdYears", assessment.seniorAgeThresholdYears());
 			values.put("seniorReferenceStatus", assessment.seniorStatus());
 			values.put("referenceMaxWeightKg", assessment.referenceMaxWeightKg());
 			values.put("weightReferenceStatus", assessment.weightReferenceStatus());
+			values.put("breedActivityNeed", assessment.activityNeed());
 		} else if (facts.breed() != null && !facts.breed().isBlank()) {
 			values.put("breedReferenceStatus", "UNSUPPORTED_BREED");
 		}
@@ -235,7 +239,20 @@ public class WalkReportService {
 				LlmMessage.system(prompt),
 				LlmMessage.user("위 산책 정보를 바탕으로 지정된 JSON 형식의 리포트를 작성해 주세요.")));
 		ReportContent generated = parseReport(raw);
-		return new ReportContent(generated.headline(), buildSummary(facts, generated.summary()), generated.tips());
+		String activityRecommendation = activityRecommendation(facts);
+		String narrative = activityRecommendation == null ? generated.summary()
+				: activityRecommendation + " " + generated.summary();
+		return new ReportContent(generated.headline(), buildSummary(facts, narrative), generated.tips());
+	}
+
+	private String activityRecommendation(WalkFacts facts) {
+		if (facts.breedAssessment() == null || !"HIGHER".equals(facts.breedAssessment().activityNeed())) {
+			return null;
+		}
+		if ("SENIOR".equals(facts.breedAssessment().seniorStatus())) {
+			return "활동량이 높은 견종이지만 나이와 컨디션에 맞춰 짧은 산책이나 노즈워크를 해 주세요.";
+		}
+		return "활동량이 높은 견종이라 컨디션에 맞춰 산책이나 놀이 시간을 더 챙겨 주세요.";
 	}
 
 	// 모델 JSON을 읽고 필수 필드, 위험 표현, 팁 개수와 글자 수를 검사합니다.
@@ -421,7 +438,7 @@ public class WalkReportService {
 			String breed,
 			String age,
 			Integer ageYears,
-			DogBreedReference.Assessment breedAssessment,
+			DatabaseDogBreedReference.Assessment breedAssessment,
 			String level) {
 	}
 
