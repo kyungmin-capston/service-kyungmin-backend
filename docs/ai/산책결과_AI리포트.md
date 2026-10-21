@@ -359,7 +359,7 @@ useEffect(() => {
 
 | 항목 | 무료 (Gemini) | GPT |
 |---|---|---|
-| 모델 | `LLM_REPORT_MODEL=gemini-2.5-flash-lite` 등 가벼운 모델 | mini/nano급 |
+| 모델 | `LLM_REPORT_MODEL=gemini-3.5-flash-lite` 등 가벼운 모델 | mini/nano급 |
 | JSON | `json_object` + 방어적 파싱 | `json_schema` strict |
 | 한도 대응 | DB 저장(1회 생성) + RULE 폴백이 **필수** | DB 저장은 비용 절감용 |
 | 호출량 | 산책 1회 × 펫 수 | 동일 |
