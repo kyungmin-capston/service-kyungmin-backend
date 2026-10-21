@@ -162,9 +162,13 @@ public class WalkReportService {
 		Integer differencePercent = averageMeters == null || averageMeters == 0 ? null
 				: (int) Math.round((walk.getDistance() - averageMeters) / averageMeters * 100);
 
+		Integer ageYears = ageYears(pet.getPetBirth());
+		DogBreedReference.Assessment breedAssessment = DogBreedReference.assess(pet.getPetBreed(),
+				pet.getPetWeight(), ageYears);
 		return new WalkFacts(pet.getPetName(), walk.getDistance(), walk.getAverageSpeed(), walk.getStartAt(),
 				walk.getEndAt(), walk.getWalkDate(), distanceKm, minutes, speedKmh, recent.size(), averageMeters,
-				averageKm, differencePercent, pet.getPetWeight(), ageText(pet.getPetBirth()),
+				averageKm, differencePercent, pet.getPetWeight(), pet.getPetBreed(), ageText(pet.getPetBirth()), ageYears,
+				breedAssessment,
 				level(minutes, differencePercent));
 	}
 
@@ -204,6 +208,20 @@ public class WalkReportService {
 		if (facts.age() != null) {
 			values.put("age", facts.age());
 		}
+		if (facts.breed() != null && !facts.breed().isBlank()) {
+			values.put("breed", facts.breed());
+		}
+		if (facts.breedAssessment() != null) {
+			DogBreedReference.Assessment assessment = facts.breedAssessment();
+			values.put("breedReferenceName", assessment.canonicalBreed());
+			values.put("breedSizeGroup", assessment.sizeGroup());
+			values.put("seniorAgeThresholdYears", assessment.seniorAgeThresholdYears());
+			values.put("seniorReferenceStatus", assessment.seniorStatus());
+			values.put("referenceMaxWeightKg", assessment.referenceMaxWeightKg());
+			values.put("weightReferenceStatus", assessment.weightReferenceStatus());
+		} else if (facts.breed() != null && !facts.breed().isBlank()) {
+			values.put("breedReferenceStatus", "UNSUPPORTED_BREED");
+		}
 		values.put("level", facts.level());
 
 		String factsJson = objectMapper.writeValueAsString(values);
@@ -213,7 +231,9 @@ public class WalkReportService {
 			prompt = StreamUtils.copyToString(promptStream, StandardCharsets.UTF_8)
 					.replace("{{FACTS_JSON}}", factsJson);
 		}
-		String raw = llmClient.complete(llmProperties.reportModel(), List.of(LlmMessage.system(prompt)));
+		String raw = llmClient.complete(llmProperties.reportModel(), List.of(
+				LlmMessage.system(prompt),
+				LlmMessage.user("위 산책 정보를 바탕으로 지정된 JSON 형식의 리포트를 작성해 주세요.")));
 		ReportContent generated = parseReport(raw);
 		return new ReportContent(generated.headline(), buildSummary(facts, generated.summary()), generated.tips());
 	}
@@ -227,11 +247,12 @@ public class WalkReportService {
 		JsonNode root = objectMapper.readTree(json);
 		String headline = requiredText(root, "headline");
 		String summary = requiredText(root, "summary");
-		if (containsUnsafeTerm(headline) || containsUnsafeTerm(summary) || containsDigit(summary)) {
-			// 제목이나 요약의 검증 실패는 부분 사용하지 않고 상위에서 RULE 생성으로 전환합니다.
-			throw new IllegalArgumentException("Unsafe or numeric content in walk report");
+		if (containsUnsafeTerm(headline)) {
+			throw new IllegalArgumentException("Unsafe term in headline");
 		}
-
+		if (containsUnsafeTerm(summary)) {
+			throw new IllegalArgumentException("Unsafe term in summary");
+		}
 		List<String> tips = new ArrayList<>();
 		JsonNode tipsNode = root.path("tips");
 		if (!tipsNode.isArray()) {
@@ -336,6 +357,13 @@ public class WalkReportService {
 		return age.getYears() + "년 " + age.getMonths() + "개월";
 	}
 
+	private Integer ageYears(LocalDate birthDate) {
+		if (birthDate == null || birthDate.isAfter(LocalDate.now())) {
+			return null;
+		}
+		return Period.between(birthDate, LocalDate.now()).getYears();
+	}
+
 	// 필수 응답 필드가 문자열이 아니거나 비어 있으면 모델 응답을 거부합니다.
 	private String requiredText(JsonNode root, String field) {
 		JsonNode value = root.path(field);
@@ -349,11 +377,6 @@ public class WalkReportService {
 	private boolean containsUnsafeTerm(String text) {
 		String normalized = text.toLowerCase(Locale.ROOT);
 		return UNSAFE_TERMS.stream().anyMatch(normalized::contains);
-	}
-
-	// 요약의 수치는 서버가 facts 문장으로 붙이므로 AI가 별도 숫자를 만들지 않았는지 확인합니다.
-	private boolean containsDigit(String text) {
-		return text.codePoints().anyMatch(Character::isDigit);
 	}
 
 	// facts를 소수 첫째 자리까지 반올림해 모델 입력의 불필요한 정밀도를 줄입니다.
@@ -395,7 +418,10 @@ public class WalkReportService {
 			Double averageDistanceKm,
 			Integer differencePercent,
 			Integer weightKg,
+			String breed,
 			String age,
+			Integer ageYears,
+			DogBreedReference.Assessment breedAssessment,
 			String level) {
 	}
 

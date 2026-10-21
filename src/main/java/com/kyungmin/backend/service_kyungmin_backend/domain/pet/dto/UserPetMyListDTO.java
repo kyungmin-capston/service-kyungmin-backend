@@ -16,6 +16,7 @@ public class UserPetMyListDTO {
     private Integer userId;
     private String petName;
     private LocalDate petBirth;
+    private String petBreed;
     private String petImage;
     private String petAllergy;
 }

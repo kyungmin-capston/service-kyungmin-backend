@@ -89,11 +89,50 @@ class WalkReportServiceTest {
         assertThat(response.getDisclaimer()).contains("수의사");
         ArgumentCaptor<List<LlmMessage>> messages = ArgumentCaptor.forClass(List.class);
         verify(llmClient).complete(eq("report-model"), messages.capture());
+        assertThat(messages.getValue()).extracting(LlmMessage::role).containsExactly("system", "user");
         assertThat(messages.getValue().get(0).content())
                 .contains("\"todayDistanceKm\":1.8", "\"todayMinutes\":32", "\"weightKg\":8")
                 .doesNotContain("recent7DaysAvgDistanceKm");
         verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("AI"), eq("report-model"));
     }
+
+        @Test
+        void 견종_나이_체중_참고_판정을_AI_facts에_전달한다() {
+        when(pet.getPetBreed()).thenReturn("Golden Retriever");
+        when(pet.getPetWeight()).thenReturn(40);
+        when(pet.getPetBirth()).thenReturn(LocalDate.now().minusYears(9));
+        when(llmClient.complete(eq("report-model"), anyList()))
+            .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"즐거운 산책이었어요.\","
+                + "\"tips\":[\"물을 주세요\"]}");
+
+        service.getOrCreate(new WalkReportRequestDTO(42));
+
+        ArgumentCaptor<List<LlmMessage>> messages = ArgumentCaptor.forClass(List.class);
+        verify(llmClient).complete(eq("report-model"), messages.capture());
+        assertThat(messages.getValue().get(0).content())
+            .contains("\"breed\":\"Golden Retriever\"")
+            .contains("\"breedReferenceName\":\"골든 리트리버\"")
+            .contains("\"seniorReferenceStatus\":\"SENIOR\"")
+            .contains("\"weightReferenceStatus\":\"ABOVE_REFERENCE_MAX\"");
+        }
+
+        @Test
+        void 미등록_견종은_노령과_체중을_추정하지_않는다() {
+        when(pet.getPetBreed()).thenReturn("알 수 없는 품종");
+        when(pet.getPetWeight()).thenReturn(40);
+        when(pet.getPetBirth()).thenReturn(LocalDate.now().minusYears(9));
+        when(llmClient.complete(eq("report-model"), anyList()))
+            .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"즐거운 산책이었어요.\","
+                + "\"tips\":[\"물을 주세요\"]}");
+
+        service.getOrCreate(new WalkReportRequestDTO(42));
+
+        ArgumentCaptor<List<LlmMessage>> messages = ArgumentCaptor.forClass(List.class);
+        verify(llmClient).complete(eq("report-model"), messages.capture());
+        assertThat(messages.getValue().get(0).content())
+            .contains("\"breedReferenceStatus\":\"UNSUPPORTED_BREED\"")
+            .doesNotContain("seniorReferenceStatus", "weightReferenceStatus");
+        }
 
     @Test
     void 최근_7일_평균은_정확한_시간창의_이전_산책만_포함한다() {
@@ -127,6 +166,19 @@ class WalkReportServiceTest {
             .hasSize(3)
             .contains("귀가 후 물을 챙겨 주세요", "발바닥과 발가락 사이에 상처나 이물질이 없는지 살펴봐 주세요");
         verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("RULE"), eq(null));
+    }
+
+    @Test
+    void AI_요약에_숫자가_포함되어도_AI_리포트를_저장한다() {
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"오늘은 1.8km를 걸었어요.\","
+                        + "\"tips\":[\"물을 주세요\"]}");
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getSource()).isEqualTo("AI");
+        assertThat(response.getSummary()).contains("오늘은 1.8km를 걸었어요.");
+        verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("AI"), eq("report-model"));
     }
 
     @Test

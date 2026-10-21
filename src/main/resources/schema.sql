@@ -139,6 +139,7 @@ CREATE TABLE
         pet_name VARCHAR(10) NOT NULL,
         pet_birth DATE,
         pet_weight INTEGER,
+        pet_breed VARCHAR(80),
         pet_image TEXT,
         pet_allergy TEXT,
         created_at TIMESTAMPTZ NOT NULL,
@@ -146,6 +147,8 @@ CREATE TABLE
         deleted_at TIMESTAMPTZ,
         CONSTRAINT fk_user_pet_user FOREIGN KEY (user_id) REFERENCES "user" (id)
     );
+
+ALTER TABLE user_pet ADD COLUMN IF NOT EXISTS pet_breed VARCHAR(80);
 
 CREATE TABLE
     IF NOT EXISTS user_pet_walk (
