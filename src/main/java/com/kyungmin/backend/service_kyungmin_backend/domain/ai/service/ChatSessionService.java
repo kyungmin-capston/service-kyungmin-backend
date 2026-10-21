@@ -1,15 +1,24 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.PetContext;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatMessageDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatSessionCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatSessionDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity.ChatMessage;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity.ChatSession;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.enums.ChatCategoryEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.enums.ChatRoleEnum;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.guardrail.GuardMessages;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.llm.LlmMessage;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.mapper.ChatMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.ChatMessageRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.ChatSessionRepository;
@@ -20,18 +29,27 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.user.repository.User
 
 import lombok.RequiredArgsConstructor;
 
-// 채팅 세션(대화방) 생성·목록·메시지 조회·삭제를 담당하는 서비스입니다.
-// 메시지 전송(LLM 호출 → 저장) 흐름은 HealthChatService가 따로 담당합니다.
+// 채팅 세션(대화방)과 메시지의 DB 작업을 담당하는 서비스입니다.
+// - API: 세션 생성·목록·메시지 조회·삭제
+// - HealthChatService용: 펫 정보·대화 기록 조회, 질문/답변 저장
+// 메시지 전송 흐름(LLM 호출)은 HealthChatService가 담당하고, DB 작업만 이 서비스를 호출합니다.
+// 다른 빈(ChatSessionService)의 메서드를 거쳐야 @Transactional이 적용되므로 DB 작업을 여기에 둡니다.
 @Service
 @RequiredArgsConstructor
 // 클래스 전체에 트랜잭션 적용: 메서드가 끝날 때 변경된 엔티티가 자동으로 DB에 반영됩니다(dirty checking).
 @Transactional
 public class ChatSessionService {
 
+    private static final int HISTORY_MESSAGES = 6; // LLM에 넘길 대화 기록: 최근 3턴 (USER + ASSISTANT 쌍 3개)
+    private static final int HISTORY_MAX_LENGTH = 1000; // 대화 기록 메시지 하나당 최대 글자 수 (토큰 절약)
+    private static final int TITLE_LENGTH = 30; // 세션 제목은 첫 질문 앞 30자
+    private static final String DISCLAIMER_SUFFIX = "\n\n" + GuardMessages.DISCLAIMER;
+
     private final ChatSessionRepository chatSessionRepository; // 채팅 세션 조회·저장
-    private final ChatMessageRepository chatMessageRepository; // 세션에 속한 메시지 조회
+    private final ChatMessageRepository chatMessageRepository; // 세션에 속한 메시지 조회·저장
     private final UserRepository userRepository; // 세션 주인(유저) 확인
     private final UserPetRepository userPetRepository; // 세션에 연결할 펫 확인
+    private final PetContextBuilder petContextBuilder; // 펫 프로필 → 프롬프트용 텍스트 변환
     private final ChatMapper chatMapper; // 엔티티 → 응답 DTO 변환 (MapStruct)
 
     // 채팅 세션 생성
@@ -92,6 +110,98 @@ public class ChatSessionService {
         ChatSession session = getMySession(sessionId, userId);
         // save를 호출하지 않아도 트랜잭션 종료 시 dirty checking으로 UPDATE가 실행됩니다.
         session.setDeletedAt(LocalDateTime.now());
+    }
+
+    // 세션에 연결된 펫 정보를 프롬프트용 PetContext로 조회 (HealthChatService에서 사용)
+    // - 본인 세션인지 먼저 확인합니다.
+    // - open-in-view가 꺼져 있어 지연 로딩된 펫은 트랜잭션 안에서만 읽을 수 있으므로,
+    //   여기서 값 객체(PetContext)로 바꿔서 돌려줍니다. 그래야 LLM 호출 중에도 안전하게 쓸 수 있습니다.
+    @Transactional(readOnly = true)
+    public PetContext getPetContext(Integer sessionId, Integer userId) {
+        ChatSession session = getMySession(sessionId, userId);
+        return petContextBuilder.build(session.getPet());
+    }
+
+    // LLM에 넘길 최근 대화 기록 조회 (HealthChatService에서 사용)
+    // - 프론트가 보낸 기록이 아니라 DB 기록을 쓰므로, 사용자가 기록을 조작해 가드레일을 우회할 수 없습니다.
+    // - 정상 답변(HEALTH) 턴만 넣고 차단·오류 턴은 뺍니다. 그래야 차단된 질문이 다음 질문에 섞여 들어가지 않습니다.
+    @Transactional(readOnly = true)
+    public List<LlmMessage> getHistory(Integer sessionId, Integer userId) {
+        getMySession(sessionId, userId);
+
+        // 차단된 턴을 빼고도 정상 3턴을 확보하려고 넉넉히 12개를 최신순으로 읽은 뒤, 오래된 순으로 뒤집습니다.
+        List<ChatMessage> recent = new ArrayList<>(chatMessageRepository.findTop12BySessionIdOrderByIdDesc(sessionId));
+        Collections.reverse(recent);
+
+        List<LlmMessage> history = new ArrayList<>();
+        ChatMessage previous = null; // 바로 앞 메시지
+        for (ChatMessage message : recent) {
+            // USER 질문 바로 다음의 정상(HEALTH) 답변만 한 턴으로 넣습니다.
+            // 12개로 자르다 질문이 잘린 첫 답변은 앞 메시지가 없으므로 자연히 빠집니다.
+            if (previous != null && previous.getRole() == ChatRoleEnum.USER
+                    && message.getRole() == ChatRoleEnum.ASSISTANT
+                    && message.getCategory() == ChatCategoryEnum.HEALTH) {
+                history.add(LlmMessage.user(truncate(previous.getContent(), HISTORY_MAX_LENGTH)));
+                history.add(LlmMessage.assistant(
+                        truncate(stripDisclaimer(message.getContent()), HISTORY_MAX_LENGTH)));
+            }
+            previous = message;
+        }
+        // 가장 최근 3턴만 남깁니다.
+        return history.size() <= HISTORY_MESSAGES
+                ? history
+                : history.subList(history.size() - HISTORY_MESSAGES, history.size());
+    }
+
+    // 질문 1개 + 답변 1개(한 턴) 저장 (HealthChatService에서 LLM 호출이 끝난 뒤 사용)
+    // - draft: 가드레일/LLM이 만든 응답 (아직 저장 전이라 id·createdAt·userMessage가 비어 있음)
+    // - 반환: 저장된 USER/ASSISTANT 메시지가 채워진 최종 응답
+    public ChatResponseDTO saveTurn(Integer sessionId, Integer userId, String question, ChatResponseDTO draft) {
+        ChatSession session = getMySession(sessionId, userId);
+
+        ChatMessage userMessage = saveMessage(session, ChatRoleEnum.USER, question, null);
+        ChatMessage assistantMessage = saveMessage(session, ChatRoleEnum.ASSISTANT,
+                draft.getAssistantMessage().getContent(), draft.getAssistantMessage().getCategory());
+
+        // 첫 질문이면 세션 제목으로 사용 (목록 화면에 표시)
+        if (session.getTitle() == null) {
+            session.setTitle(truncate(question.strip(), TITLE_LENGTH));
+        }
+        // 마지막 대화 시각 기록. save 없이도 트랜잭션 종료 시 dirty checking으로 UPDATE가 실행됩니다.
+        session.setUpdatedAt(LocalDateTime.now());
+
+        return new ChatResponseDTO(
+                chatMapper.toMessageResponse(userMessage),
+                chatMapper.toMessageResponse(assistantMessage),
+                draft.isBlocked(),
+                draft.getUsedProfile());
+    }
+
+    // 메시지 한 건 저장. USER 메시지는 category가 null입니다.
+    // IDENTITY 전략이라 save 직후 id가 채워지고, @PrePersist로 createdAt도 채워집니다.
+    private ChatMessage saveMessage(ChatSession session, ChatRoleEnum role, String content,
+            ChatCategoryEnum category) {
+        ChatMessage message = new ChatMessage();
+        message.setSession(session);
+        message.setRole(role);
+        message.setContent(content);
+        message.setCategory(category);
+        return chatMessageRepository.save(message);
+    }
+
+    // 면책 문구는 모델에 다시 보낼 필요가 없으므로 뗍니다. (토큰 절약, 모델이 문구를 따라 쓰지 않게)
+    private static String stripDisclaimer(String content) {
+        return content.endsWith(DISCLAIMER_SUFFIX)
+                ? content.substring(0, content.length() - DISCLAIMER_SUFFIX.length())
+                : content;
+    }
+
+    // 글자 수 기준 자르기. 코드 포인트 기준이라 이모지가 중간에서 깨지지 않습니다.
+    private static String truncate(String text, int maxLength) {
+        if (text.codePointCount(0, text.length()) <= maxLength) {
+            return text;
+        }
+        return text.substring(0, text.offsetByCodePoints(0, maxLength));
     }
 
     // 본인 소유의 삭제되지 않은 세션 조회 (서비스 내부 공통 검증용)

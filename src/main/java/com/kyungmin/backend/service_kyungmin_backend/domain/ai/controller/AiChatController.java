@@ -5,10 +5,13 @@ import java.util.List;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatMessageCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatMessageDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatSessionCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.ChatSessionDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.service.ChatSessionService;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.service.HealthChatService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class AiChatController {
 
     private final ChatSessionService chatSessionService;
+    private final HealthChatService healthChatService;
 
     // 채팅 세션 생성
     @PostMapping
@@ -56,5 +60,12 @@ public class AiChatController {
         chatSessionService.deleteSession(sessionId, userId);
     }
 
-    // TODO: 메시지 전송 POST /{sessionId}/messages → HealthChatService 구현 후 추가
+    // 질문 전송 → 답변 반환 (질문·답변 모두 저장)
+    @PostMapping("/{sessionId}/messages")
+    @Operation(summary = "채팅 메시지 전송", description = "질문을 보내고 AI 답변을 받습니다. content는 최대 500자입니다.")
+    public ChatResponseDTO sendMessage(
+            @PathVariable("sessionId") Integer sessionId,
+            @Validated @RequestBody ChatMessageCreateDTO dto) {
+        return healthChatService.sendMessage(sessionId, dto);
+    }
 }
