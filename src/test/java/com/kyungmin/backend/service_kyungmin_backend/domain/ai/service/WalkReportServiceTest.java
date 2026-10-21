@@ -93,6 +93,7 @@ class WalkReportServiceTest {
         assertThat(response.getSource()).isEqualTo("AI");
         assertThat(response.getLevel()).isEqualTo("GOOD");
         assertThat(response.getPetName()).isEqualTo("초코");
+        assertThat(response.getHeadline()).isEqualTo("초코의 알맞은 산책");
         assertThat(response.getSummary()).contains("1.8km", "32분", "3.4km/h", "오늘 걸었어요.");
         assertThat(response.getDisclaimer()).contains("수의사");
         ArgumentCaptor<List<LlmMessage>> messages = ArgumentCaptor.forClass(List.class);
@@ -102,6 +103,40 @@ class WalkReportServiceTest {
                 .contains("\"todayDistanceKm\":1.8", "\"todayMinutes\":32", "\"weightKg\":8")
                 .doesNotContain("recent7DaysAvgDistanceKm");
         verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("AI"), eq("report-model"));
+    }
+
+    @Test
+    void 산책시간에_따라_level을_5단계로_분류한다() {
+        int[] minutes = { 5, 15, 32, 75, 100 };
+        String[] expectedLevels = { "VERY_LOW", "LOW", "GOOD", "HIGH", "VERY_HIGH" };
+
+        for (int i = 0; i < minutes.length; i++) {
+            when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 0).plusMinutes(minutes[i]));
+            when(llmClient.complete(eq("report-model"), anyList()))
+                    .thenReturn("{\"headline\":\"견종과 산책했어요\",\"summary\":\"오늘 걸었어요.\","
+                            + "\"tips\":[\"물을 주세요\"]}");
+
+            var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+            assertThat(response.getLevel()).isEqualTo(expectedLevels[i]);
+            assertThat(response.getHeadline()).startsWith("초코").doesNotContain("견종");
+        }
+    }
+
+    @Test
+    void 기존_AI_리포트도_펫이름과_새_level_기준으로_응답한다() {
+        when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 15));
+        WalkAiReport prior = savedReport(walk,
+                new WalkReportService.ReportContent("골든 리트리버와 산책", "기존 요약", List.of("물을 주세요")),
+                "GOOD", "AI");
+        when(reportRepository.findByWalkId(42)).thenReturn(Optional.of(prior));
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getHeadline()).isEqualTo("초코의 차분한 산책");
+        assertThat(response.getHeadline()).doesNotContain("골든 리트리버");
+        assertThat(response.getLevel()).isEqualTo("LOW");
+        verify(llmClient, never()).complete(anyString(), anyList());
     }
 
         @Test

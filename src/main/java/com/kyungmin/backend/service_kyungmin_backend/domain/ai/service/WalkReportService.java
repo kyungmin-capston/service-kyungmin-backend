@@ -178,9 +178,15 @@ public class WalkReportService {
 	// 카드 색상과 문구 톤에 사용할 level은 AI 응답이 아니라 고정 기준으로 판정합니다.
 	private String level(long minutes, Integer differencePercent) {
 		if (minutes < 10 || (differencePercent != null && differencePercent <= -40)) {
+			return "VERY_LOW";
+		}
+		if (minutes < 20 || (differencePercent != null && differencePercent <= -20)) {
 			return "LOW";
 		}
 		if (minutes > 90 || (differencePercent != null && differencePercent >= 80)) {
+			return "VERY_HIGH";
+		}
+		if (minutes > 60 || (differencePercent != null && differencePercent >= 40)) {
 			return "HIGH";
 		}
 		return "GOOD";
@@ -242,7 +248,18 @@ public class WalkReportService {
 		String activityRecommendation = activityRecommendation(facts);
 		String narrative = activityRecommendation == null ? generated.summary()
 				: activityRecommendation + " " + generated.summary();
-		return new ReportContent(generated.headline(), buildSummary(facts, narrative), generated.tips());
+		return new ReportContent(headline(facts), buildSummary(facts, narrative), generated.tips());
+	}
+
+	private String headline(WalkFacts facts) {
+		String title = switch (facts.level()) {
+			case "VERY_LOW" -> facts.petName() + "의 가벼운 산책";
+			case "LOW" -> facts.petName() + "의 차분한 산책";
+			case "HIGH" -> facts.petName() + "의 활기찬 산책";
+			case "VERY_HIGH" -> facts.petName() + "의 긴 산책";
+			default -> facts.petName() + "의 알맞은 산책";
+		};
+		return limitLength(title, 30);
 	}
 
 	private String activityRecommendation(WalkFacts facts) {
@@ -291,18 +308,14 @@ public class WalkReportService {
 
 	// LLM 장애나 응답 검증 실패 때 동일한 facts만 사용해 항상 완결된 리포트를 만듭니다.
 	private ReportContent ruleBasedReport(WalkFacts facts) {
-		String headline = switch (facts.level()) {
-			case "LOW" -> "가볍게 다녀온 산책이에요";
-			case "HIGH" -> "오늘은 많이 걸었어요!";
-			default -> "알맞은 산책이었어요";
-		};
+		String headline = headline(facts);
 		String summary = buildSummary(facts, "산책을 꾸준히 이어가고 있어요.");
 		// LLM이 실패해도 산책 강도에 맞는 여러 행동 팁을 안내합니다.
 		List<String> tips = switch (facts.level()) {
-			case "LOW" -> List.of(
+			case "VERY_LOW", "LOW" -> List.of(
 					"반려견의 속도에 맞춰 여유 있게 산책해 주세요",
 					"산책 후 편히 쉴 수 있도록 시간을 챙겨 주세요");
-			case "HIGH" -> List.of(
+			case "HIGH", "VERY_HIGH" -> List.of(
 					"귀가 후 물을 충분히 마실 수 있게 해 주세요",
 					"오늘은 무리한 활동보다 충분한 휴식을 권해요",
 					"발바닥 패드와 발가락 사이를 확인해 주세요");
@@ -352,8 +365,8 @@ public class WalkReportService {
 		if (summary == null || !summary.startsWith(factualSummary)) {
 			summary = factualSummary;
 		}
-		return new WalkReportResponseDTO(walk.getId(), pet.getId(), pet.getPetName(), report.getHeadline(),
-				summary, tips, report.getLevel(), report.getSource(), DISCLAIMER);
+		return new WalkReportResponseDTO(walk.getId(), pet.getId(), pet.getPetName(), headline(facts),
+				summary, tips, facts.level(), report.getSource(), DISCLAIMER);
 	}
 
 	// AI 리포트는 재호출하지 않고, RULE 리포트만 마지막 생성/재시도 시각으로부터 24시간 후 재시도합니다.
