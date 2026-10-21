@@ -43,8 +43,7 @@ class UserPetWalkServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserPetWalkService(
-                walkRepository, petRepository, walkMapper, new CanineWalkCalorieCalculator());
+        service = new UserPetWalkService(walkRepository, petRepository, walkMapper);
         pet = new UserPet();
         pet.setId(1);
         pet.setPetWeight(10);
@@ -162,6 +161,9 @@ class UserPetWalkServiceTest {
                 .thenReturn(List.of(walk));
 
         assertThat(service.getWalkSummary(1, 2026, 10).getFirst().getEstimatedCaloriesKcal()).isNull();
+
+        pet.setPetWeight(0);
+        assertThat(service.getWalkSummary(1, 2026, 10).getFirst().getEstimatedCaloriesKcal()).isNull();
     }
 
     @Test
@@ -190,6 +192,42 @@ class UserPetWalkServiceTest {
         assertThat(result.getEstimatedCaloriesKcal()).isEqualTo(12);
         assertThat(result.getDistance()).isEqualTo(1_000);
         assertThat(result.getAverageSpeed()).isEqualTo(4);
+    }
+
+    @Test
+    @DisplayName("상세 조회에서 거리가 0 또는 음수이면 예상 칼로리는 0이다")
+    void returnsZeroCaloriesForNonPositiveDetailDistance() {
+        UserPetWalk zeroDistance = walk(11, LocalDate.of(2026, 10, 2), 0, 0, 600);
+        UserPetWalk negativeDistance = walk(12, LocalDate.of(2026, 10, 2), -100, 0, 600);
+        when(walkRepository.findById(11)).thenReturn(Optional.of(zeroDistance));
+        when(walkRepository.findById(12)).thenReturn(Optional.of(negativeDistance));
+
+        assertThat(service.getWalk(11).getEstimatedCaloriesKcal()).isZero();
+        assertThat(service.getWalk(12).getEstimatedCaloriesKcal()).isZero();
+    }
+
+    @Test
+    @DisplayName("상세 조회에서 체중이 없거나 0이면 거리에 관계없이 예상 칼로리는 null이다")
+    void returnsNullDetailCaloriesForMissingOrInvalidWeight() {
+        UserPetWalk walk = walk(11, LocalDate.of(2026, 10, 2), 1_000, 4, 600);
+        when(walkRepository.findById(11)).thenReturn(Optional.of(walk));
+
+        pet.setPetWeight(null);
+        assertThat(service.getWalk(11).getEstimatedCaloriesKcal()).isNull();
+        pet.setPetWeight(0);
+        assertThat(service.getWalk(11).getEstimatedCaloriesKcal()).isNull();
+        walk.setDistance(0);
+        assertThat(service.getWalk(11).getEstimatedCaloriesKcal()).isNull();
+    }
+
+    @Test
+    @DisplayName("상세 조회에서 예상 칼로리가 정수 범위를 넘으면 Integer 최댓값으로 제한한다")
+    void capsDetailCaloriesInsteadOfOverflowingInteger() {
+        pet.setPetWeight(Integer.MAX_VALUE);
+        UserPetWalk walk = walk(11, LocalDate.of(2026, 10, 2), Integer.MAX_VALUE, 4, 600);
+        when(walkRepository.findById(11)).thenReturn(Optional.of(walk));
+
+        assertThat(service.getWalk(11).getEstimatedCaloriesKcal()).isEqualTo(Integer.MAX_VALUE);
     }
 
     @Test
