@@ -11,6 +11,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
+// 산책 결과 화면에 필요한 산책·펫 정보, 코멘트, 생성 경로를 담는 API 응답입니다.
 public class WalkReportResponseDTO {
 
 	private Integer walkId;

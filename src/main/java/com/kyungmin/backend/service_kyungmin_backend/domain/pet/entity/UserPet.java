@@ -45,6 +45,9 @@ public class UserPet {
     @Column(name = "pet_weight")
     private Integer petWeight;
 
+    @Column(name = "pet_breed", length = 80)
+    private String petBreed;
+
     @Column(name = "pet_image", columnDefinition = "text")
     private String petImage;
 

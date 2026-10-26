@@ -534,8 +534,8 @@ Gemini, Groq, Ollama, OpenAI 모두 **OpenAI Chat Completions 형식**(`POST {ba
 llm:
   base-url: ${LLM_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
   api-key: ${LLM_API_KEY:}
-  chat-model: ${LLM_CHAT_MODEL:gemini-2.5-flash}
-  report-model: ${LLM_REPORT_MODEL:gemini-2.5-flash-lite}
+    chat-model: ${LLM_CHAT_MODEL:gemini-3.5-flash-lite}
+    report-model: ${LLM_REPORT_MODEL:gemini-3.5-flash-lite}
   timeout-seconds: 20
   enabled: ${LLM_ENABLED:true}
 ```

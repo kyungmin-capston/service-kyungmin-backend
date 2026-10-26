@@ -18,6 +18,8 @@ public class UserPetUpdateDTO {
     private String petName;
     private LocalDate petBirth;
     private Integer petWeight;
+    @Size(max = 80, message = "petBreed은 80자 이하여야 합니다.")
+    private String petBreed;
     private String petImage;
     private String petAllergy;
 }
