@@ -41,7 +41,18 @@ public class CommunityMemberService {
         CommunityMember existingMember = communityMemberRepository.findByCommunityIdAndUserId(
                 createDTO.getCommunityId(),
                 createDTO.getUserId());
-
+        // PENDING 상태면 이미 가입 신청 중
+        if (existingMember != null
+                && existingMember.getStatus() == MemberStatusEnum.PENDING) {
+            throw new IllegalArgumentException(
+                    "You have already applied to join this community");
+        }
+        // KICKED 상태면 재가입 거절
+        if (existingMember != null
+                && existingMember.getStatus() == MemberStatusEnum.KICKED) {
+            throw new IllegalArgumentException(
+                    "You have been kicked from this community and cannot rejoin");
+        }
         // 이미 가입 중인 상태면 예외
         if (existingMember != null
                 && existingMember.getStatus() != MemberStatusEnum.LEFT) {
@@ -49,7 +60,6 @@ public class CommunityMemberService {
             throw new IllegalArgumentException(
                     "Community already has member");
         }
-
         // LEFT 상태면 재가입 처리
         if (existingMember != null
                 && existingMember.getStatus() == MemberStatusEnum.LEFT) {
