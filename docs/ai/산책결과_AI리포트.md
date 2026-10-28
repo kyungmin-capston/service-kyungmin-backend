@@ -8,7 +8,7 @@
 ┌────────────────────────────────────┐
 │ ✨ AI 산책 코멘트 · 초코            │
 │                                    │
-│ 초코의 알맞은 산책                 │  ← headline
+│ 초코와 기분 좋게 걸었어요          │  ← headline (이름 끝 받침에 따라 조사 적용)
 │                                    │
 │ 오늘 1.8km를 32분 동안 걸었어요.    │  ← summary
 │ 최근 7일 평균(1.3km)보다 길어서     │
@@ -116,7 +116,7 @@ List<UserPetWalk> findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
   "walkId": 42,
   "petId": 3,
   "petName": "초코",
-  "headline": "초코의 알맞은 산책",
+  "headline": "초코와 기분 좋게 걸었어요",
   "summary": "오늘 1.8km를 32분 동안 걸었어요. 평균 속도는 3.4km/h예요. 최근 7일 4회 산책 평균(1.3km)보다 38% 더 걸었어요. 평소보다 활기찬 산책이었어요.",
   "tips": ["귀가 후 물을 충분히 주세요", "발바닥 패드 상태를 확인해 주세요"],
   "level": "GOOD",
@@ -127,7 +127,7 @@ List<UserPetWalk> findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
 
 | 필드 | 설명 |
 |---|---|
-| `level` | `VERY_LOW` / `LOW` / `GOOD` / `HIGH` / `VERY_HIGH` — 서버가 규칙으로 계산 (카드 색상용). LLM이 정하지 않음 |
+| `level` | `VERY_LOW` / `LOW` / `GOOD` / `HIGH` / `VERY_HIGH` — 서버가 시간·거리·속도와 견종·나이를 바탕으로 계산하는 반려견 기준 상대 부담도. LLM이 정하지 않음 |
 | `source` | `AI` = LLM 생성, `RULE` = LLM 실패로 템플릿 생성 |
 
 GET이 아니라 POST인 이유: 외부 API를 호출하고 결과를 저장하는 동작이기 때문입니다. 요청에는 `walkId`만 보내며, 산책 수치와 펫 정보는 서버가 DB에서 읽습니다.
@@ -199,15 +199,21 @@ private WalkFacts buildFacts(UserPetWalk walk, UserPet pet) {
             level(km, minutes, diffPercent));
 }
 
-/** 카드 색상용. 기준값은 팀에서 조정 */
-private Level level(double km, long minutes, Integer diffPercent) {
-    if (minutes < 10 || (diffPercent != null && diffPercent <= -40)) return Level.VERY_LOW;
-    if (minutes < 20 || (diffPercent != null && diffPercent <= -20)) return Level.LOW;
-    if (minutes > 90 || (diffPercent != null && diffPercent >= 80)) return Level.VERY_HIGH;
-    if (minutes > 60 || (diffPercent != null && diffPercent >= 40)) return Level.HIGH;
-    return Level.GOOD;
-}
+// 시간·거리·속도 중 가장 높은 상대 부담도를 사용한다.
+double adjustment = breedActivityNeed == HIGHER ? 1.25 : 1.0;
+if (breedIsSenior || (breedUnknown && ageYears >= 10)) adjustment *= 0.75;
+double effort = max(
+    minutes / (50 * adjustment),
+    distanceMeters / (breedSizeDistanceReference * adjustment),
+    speedKmh / (5 * adjustment));
+if (effort < 0.25) return VERY_LOW;
+if (effort < 0.5) return LOW;
+if (effort < 1.0) return GOOD;
+if (effort < 1.75) return HIGH;
+return VERY_HIGH;
 ```
+
+기준 거리(`breedSizeDistanceReference`)는 장난감/초소형 2km, 소형 3km, 중형 4km, 대형 6km이며, 견종을 알 수 없으면 4km를 사용합니다. 활동량이 높은 견종은 기준을 1.25배로, 견종 기준 노령견은 0.75배로 보정합니다. 등록되지 않은 견종은 체격·활동량을 추정하지 않고, 나이 10세 이상일 때에만 일반 휴리스틱으로 보정합니다. 이는 산책 기록을 비교하기 위한 참고용 규칙이며 개별 체력이나 건강 상태를 진단하지 않습니다. 최근 7일 평균 거리 변화율은 요약 문장에는 계속 표시하지만 level 계산에는 사용하지 않습니다.
 
 LLM에 넘기는 facts는 **값이 있는 것만** 넣습니다(챗봇의 `PetContextBuilder`와 같은 규칙).
 
@@ -264,12 +270,12 @@ GPT 버전이면 챗봇과 같은 방식으로 `json_schema`(strict)를 붙입�
 
 ```java
 private WalkReportResponseDTO ruleBasedReport(WalkFacts f) {
-    String headline = f.petName() + "의 " + switch (f.level()) {
-        case VERY_LOW -> "가벼운 산책";
-        case LOW -> "차분한 산책";
-        case HIGH -> "활기찬 산책";
-        case VERY_HIGH -> "긴 산책";
-        default -> "알맞은 산책";
+    String headline = switch (f.level()) {
+        case VERY_LOW -> f.petName() + "와 가볍게 산책했어요";
+        case LOW -> f.petName() + "와 여유롭게 산책했어요";
+        case HIGH -> f.petName() + "와 활기차게 걸었어요";
+        case VERY_HIGH -> f.petName() + "와 오래 산책했어요";
+        default -> f.petName() + "와 기분 좋게 걸었어요";
     };
     String summary = String.format("오늘 %.1fkm를 %d분 동안 걸었어요.", f.km(), f.minutes());
     if (f.diffPercent() != null) {
@@ -385,11 +391,13 @@ useEffect(() => {
 |---|---|
 | 첫 산책 (최근 7일 기록 없음) | 평균 비교 문장 없음 |
 | 몸무게 미등록 | 체격 관련 표현 없음 |
-| 5분 산책 | `level: VERY_LOW`, 격려 톤 |
-| 15분 산책 | `level: LOW`, 격려 톤 |
-| 30분 산책 | `level: GOOD`, 일반 톤 |
+| 5분·저속·짧은 거리 산책 | `level: VERY_LOW`, 격려 톤 |
+| 15분·저속·짧은 거리 산책 | `level: LOW`, 격려 톤 |
+| 30분·보통 속도·중간 거리 산책 | `level: GOOD`, 일반 톤 |
 | 75분 산책 | `level: HIGH`, 휴식/수분 팁 |
 | 2시간 산책 | `level: VERY_HIGH`, 휴식/수분 팁 |
+| 같은 시간·거리의 고령견과 성견 | 고령견 기준을 낮춰 상대 부담도를 높게 판정 |
+| 같은 산책의 활동량 높은 견종과 일반 견종 | 활동량 높은 견종의 기준을 높여 상대 부담도를 낮게 판정 |
 | LLM 키 없음 / 429 | `source: RULE`로 정상 응답 |
 | 같은 walkId 연속 2회 | 두 번째는 DB에서 반환 (LLM 호출 1회, 문구 동일) |
 | 같은 walkId 동시 2회 | `walk_ai_report` 1행만 생성, 두 응답 내용 동일 |

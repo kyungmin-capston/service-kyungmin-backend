@@ -59,6 +59,7 @@ class WalkReportServiceTest {
                 llmProperties, objectMapper, new ByteArrayResource(
                         "Walk report {{FACTS_JSON}}".getBytes(StandardCharsets.UTF_8)));
         when(breedRepository.findAll()).thenReturn(List.of(
+            dogBreed("maltese", "말티즈", "maltese", "TOY_SMALL", 11, 4, "TYPICAL"),
             dogBreed("golden-retriever", "골든 리트리버", "golden retriever|골든리트리버", "LARGE", 8, 34, "TYPICAL"),
             dogBreed("cavalier", "카발리에 킹 찰스 스패니얼", "cavalier king charles spaniel", "SMALL", 10, 10, "TYPICAL"),
             dogBreed("border-collie", "보더 콜리", "border collie|보더콜리", "MEDIUM", 9, 23, "HIGHER")));
@@ -93,7 +94,7 @@ class WalkReportServiceTest {
         assertThat(response.getSource()).isEqualTo("AI");
         assertThat(response.getLevel()).isEqualTo("GOOD");
         assertThat(response.getPetName()).isEqualTo("초코");
-        assertThat(response.getHeadline()).isEqualTo("초코의 알맞은 산책");
+        assertThat(response.getHeadline()).isEqualTo("초코와 기분 좋게 걸었어요");
         assertThat(response.getSummary()).contains("1.8km", "32분", "3.4km/h", "오늘 걸었어요.");
         assertThat(response.getDisclaimer()).contains("수의사");
         ArgumentCaptor<List<LlmMessage>> messages = ArgumentCaptor.forClass(List.class);
@@ -106,12 +107,25 @@ class WalkReportServiceTest {
     }
 
     @Test
+    void headline은_이름의_받침에_맞는_조사를_사용한다() {
+        when(pet.getPetName()).thenReturn("콩");
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"오늘 걸었어요.\","
+                        + "\"tips\":[\"물을 주세요\"]}");
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getHeadline()).isEqualTo("콩이와 기분 좋게 걸었어요");
+    }
+
+    @Test
     void 산책시간에_따라_level을_5단계로_분류한다() {
         int[] minutes = { 5, 15, 32, 75, 100 };
         String[] expectedLevels = { "VERY_LOW", "LOW", "GOOD", "HIGH", "VERY_HIGH" };
 
         for (int i = 0; i < minutes.length; i++) {
             when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 0).plusMinutes(minutes[i]));
+            when(walk.getDistance()).thenReturn(minutes[i] == 5 ? 50 : minutes[i] * 40);
             when(llmClient.complete(eq("report-model"), anyList()))
                     .thenReturn("{\"headline\":\"견종과 산책했어요\",\"summary\":\"오늘 걸었어요.\","
                             + "\"tips\":[\"물을 주세요\"]}");
@@ -124,6 +138,73 @@ class WalkReportServiceTest {
     }
 
     @Test
+    void 절대거리와_평균속도가_높으면_level이_높아진다() {
+        when(walk.getDistance()).thenReturn(5000);
+        when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 32));
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"즐거운 산책이었어요.\","
+                        + "\"tips\":[\"물을 주세요\"]}");
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getLevel()).isEqualTo("VERY_HIGH");
+    }
+
+    @Test
+    void 견종_체격에_따라_같은_거리를_다른_부담도로_판정한다() {
+        when(walk.getDistance()).thenReturn(2500);
+        when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 40));
+        when(pet.getPetBirth()).thenReturn(LocalDate.now().minusYears(4));
+        when(pet.getPetBreed()).thenReturn("말티즈");
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"즐거운 산책이었어요.\","
+                        + "\"tips\":[\"물을 주세요\"]}");
+
+        var smallBreedResponse = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        when(pet.getPetBreed()).thenReturn("골든 리트리버");
+        var largeBreedResponse = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(smallBreedResponse.getLevel()).isEqualTo("HIGH");
+        assertThat(largeBreedResponse.getLevel()).isEqualTo("GOOD");
+    }
+
+    @Test
+    void 견종_활동량과_나이에_따라_같은_산책의_부담도를_보정한다() {
+        when(walk.getDistance()).thenReturn(1800);
+        when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 45));
+        when(pet.getPetBreed()).thenReturn("골든 리트리버");
+        when(pet.getPetBirth()).thenReturn(LocalDate.now().minusYears(4));
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"즐거운 산책이었어요.\","
+                        + "\"tips\":[\"물을 주세요\"]}");
+
+        var adultResponse = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        when(pet.getPetBirth()).thenReturn(LocalDate.now().minusYears(9));
+        var seniorResponse = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(adultResponse.getLevel()).isEqualTo("GOOD");
+        assertThat(seniorResponse.getLevel()).isEqualTo("HIGH");
+    }
+
+    @Test
+    void 활동량이_높은_견종은_같은_산책의_상대_부담도가_낮아진다() {
+        when(walk.getDistance()).thenReturn(3000);
+        when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 11, 0));
+        when(pet.getPetBreed()).thenReturn("보더 콜리");
+        when(pet.getPetBirth()).thenReturn(LocalDate.now().minusYears(4));
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"즐거운 산책이었어요.\","
+                        + "\"tips\":[\"물을 주세요\"]}");
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getLevel()).isEqualTo("GOOD");
+        assertThat(response.getSummary()).contains("활동량이 높은 견종이라");
+    }
+
+    @Test
     void 기존_AI_리포트도_펫이름과_새_level_기준으로_응답한다() {
         when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 15));
         WalkAiReport prior = savedReport(walk,
@@ -133,9 +214,9 @@ class WalkReportServiceTest {
 
         var response = service.getOrCreate(new WalkReportRequestDTO(42));
 
-        assertThat(response.getHeadline()).isEqualTo("초코의 차분한 산책");
+        assertThat(response.getHeadline()).isEqualTo("초코와 활기차게 걸었어요");
         assertThat(response.getHeadline()).doesNotContain("골든 리트리버");
-        assertThat(response.getLevel()).isEqualTo("LOW");
+        assertThat(response.getLevel()).isEqualTo("HIGH");
         verify(llmClient, never()).complete(anyString(), anyList());
     }
 

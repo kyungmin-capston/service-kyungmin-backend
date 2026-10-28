@@ -43,6 +43,9 @@ public class WalkReportService {
 	private static final String DISCLAIMER = "※ 참고용 정보이며 수의사의 진료를 대신하지 않습니다.";
 	// 모델 답변에 포함되면 산책 코멘트 범위를 벗어나거나 의학적 오해를 줄 수 있는 표현입니다.
 	private static final List<String> UNSAFE_TERMS = List.of("kcal", "칼로리", "진단", "질병", "병을");
+	private static final double REFERENCE_WALK_MINUTES = 50.0;
+	private static final double REFERENCE_SPEED_KMH = 5.0;
+	private static final double UNKNOWN_BREED_DISTANCE_METERS = 4_000.0;
 
 	private final UserPetWalkRepository walkRepository;
 	private final WalkAiReportRepository reportRepository;
@@ -172,24 +175,59 @@ public class WalkReportService {
 				walk.getEndAt(), walk.getWalkDate(), distanceKm, minutes, speedKmh, recent.size(), averageMeters,
 				averageKm, differencePercent, pet.getPetWeight(), pet.getPetBreed(), ageText(pet.getPetBirth()), ageYears,
 				breedAssessment,
-				level(minutes, differencePercent));
+				level(walk.getDistance(), minutes, speedKmh, breedAssessment, ageYears));
 	}
 
-	// 카드 색상과 문구 톤에 사용할 level은 AI 응답이 아니라 고정 기준으로 판정합니다.
-	private String level(long minutes, Integer differencePercent) {
-		if (minutes < 10 || (differencePercent != null && differencePercent <= -40)) {
+	// 시간·거리·속도 중 가장 높은 상대 부담도를 반영하며, AI나 개인 기록 변화율은 등급을 정하지 않습니다.
+	private String level(int distanceMeters, long minutes, double speedKmh,
+			DatabaseDogBreedReference.Assessment breedAssessment, Integer ageYears) {
+		double referenceAdjustment = referenceAdjustment(breedAssessment, ageYears);
+		double durationRatio = minutes / (REFERENCE_WALK_MINUTES * referenceAdjustment);
+		double distanceRatio = distanceMeters / (referenceDistanceMeters(breedAssessment) * referenceAdjustment);
+		double speedRatio = speedKmh / (REFERENCE_SPEED_KMH * referenceAdjustment);
+		double effortRatio = Math.max(durationRatio, Math.max(distanceRatio, speedRatio));
+
+		if (effortRatio < 0.25) {
 			return "VERY_LOW";
 		}
-		if (minutes < 20 || (differencePercent != null && differencePercent <= -20)) {
+		if (effortRatio < 0.5) {
 			return "LOW";
 		}
-		if (minutes > 90 || (differencePercent != null && differencePercent >= 80)) {
+		if (effortRatio >= 1.75) {
 			return "VERY_HIGH";
 		}
-		if (minutes > 60 || (differencePercent != null && differencePercent >= 40)) {
+		if (effortRatio >= 1.0) {
 			return "HIGH";
 		}
 		return "GOOD";
+	}
+
+	private double referenceAdjustment(DatabaseDogBreedReference.Assessment breedAssessment, Integer ageYears) {
+		double adjustment = 1.0;
+		if (breedAssessment != null && "HIGHER".equals(breedAssessment.activityNeed())) {
+			adjustment *= 1.25;
+		}
+
+		boolean senior = breedAssessment != null
+				? "SENIOR".equals(breedAssessment.seniorStatus())
+				: ageYears != null && ageYears >= 10;
+		if (senior) {
+			adjustment *= 0.75;
+		}
+		return adjustment;
+	}
+
+	private double referenceDistanceMeters(DatabaseDogBreedReference.Assessment breedAssessment) {
+		if (breedAssessment == null) {
+			return UNKNOWN_BREED_DISTANCE_METERS;
+		}
+		return switch (breedAssessment.sizeGroup()) {
+			case "TOY_SMALL" -> 2_000.0;
+			case "SMALL" -> 3_000.0;
+			case "MEDIUM" -> 4_000.0;
+			case "LARGE" -> 6_000.0;
+			default -> UNKNOWN_BREED_DISTANCE_METERS;
+		};
 	}
 
 	// 값이 있는 facts만 JSON으로 prompt에 넣고, 모델 응답은 파싱·검사한 뒤에만 반환합니다.
@@ -252,14 +290,24 @@ public class WalkReportService {
 	}
 
 	private String headline(WalkFacts facts) {
+		String particle = hasFinalConsonant(facts.petName()) ? "이와" : "와";
 		String title = switch (facts.level()) {
-			case "VERY_LOW" -> facts.petName() + "의 가벼운 산책";
-			case "LOW" -> facts.petName() + "의 차분한 산책";
-			case "HIGH" -> facts.petName() + "의 활기찬 산책";
-			case "VERY_HIGH" -> facts.petName() + "의 긴 산책";
-			default -> facts.petName() + "의 알맞은 산책";
+			case "VERY_LOW" -> facts.petName() + particle + " 가볍게 산책했어요";
+			case "LOW" -> facts.petName() + particle + " 여유롭게 산책했어요";
+			case "HIGH" -> facts.petName() + particle + " 활기차게 걸었어요";
+			case "VERY_HIGH" -> facts.petName() + particle + " 오래 산책했어요";
+			default -> facts.petName() + particle + " 기분 좋게 걸었어요";
 		};
 		return limitLength(title, 30);
+	}
+
+	private boolean hasFinalConsonant(String name) {
+		if (name == null || name.isBlank()) {
+			return false;
+		}
+		String trimmedName = name.stripTrailing();
+		int codePoint = trimmedName.codePointBefore(trimmedName.length());
+		return codePoint >= 0xAC00 && codePoint <= 0xD7A3 && (codePoint - 0xAC00) % 28 != 0;
 	}
 
 	private String activityRecommendation(WalkFacts facts) {
@@ -268,6 +316,9 @@ public class WalkReportService {
 		}
 		if ("SENIOR".equals(facts.breedAssessment().seniorStatus())) {
 			return "활동량이 높은 견종이지만 나이와 컨디션에 맞춰 짧은 산책이나 노즈워크를 해 주세요.";
+		}
+		if ("HIGH".equals(facts.level()) || "VERY_HIGH".equals(facts.level())) {
+			return null;
 		}
 		return "활동량이 높은 견종이라 컨디션에 맞춰 산책이나 놀이 시간을 더 챙겨 주세요.";
 	}
