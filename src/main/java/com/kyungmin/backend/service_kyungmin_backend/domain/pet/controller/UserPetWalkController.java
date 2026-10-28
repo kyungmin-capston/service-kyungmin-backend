@@ -2,6 +2,7 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.pet.controller;
 
 import java.util.List;
 
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,7 +31,7 @@ public class UserPetWalkController {
 
     @PostMapping
     @Operation(summary = "산책 기록 생성", description = "산책 세션을 생성합니다.")
-    public UserPetWalkDTO createWalk(@RequestBody UserPetWalkCreateDTO dto) {
+    public UserPetWalkDTO createWalk(@Valid @RequestBody UserPetWalkCreateDTO dto) {
         return userPetWalkService.createWalk(dto);
     }
 

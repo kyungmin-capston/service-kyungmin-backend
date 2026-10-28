@@ -119,6 +119,17 @@ class WalkReportServiceTest {
     }
 
     @Test
+    void AI_응답에_headline이_없어도_서버에서_제목을_생성한다() {
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"summary\":\"기분 좋은 산책이었어요.\",\"tips\":[\"물을 주세요\"]}");
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getSource()).isEqualTo("AI");
+        assertThat(response.getHeadline()).isEqualTo("초코와 기분 좋게 걸었어요");
+    }
+
+    @Test
     void 산책시간에_따라_level을_5단계로_분류한다() {
         int[] minutes = { 5, 15, 32, 75, 100 };
         String[] expectedLevels = { "VERY_LOW", "LOW", "GOOD", "HIGH", "VERY_HIGH" };
@@ -148,6 +159,21 @@ class WalkReportServiceTest {
         var response = service.getOrCreate(new WalkReportRequestDTO(42));
 
         assertThat(response.getLevel()).isEqualTo("VERY_HIGH");
+    }
+
+    @Test
+    void 짧은_산책의_속도를_실제_경과초로_계산한다() {
+        when(walk.getDistance()).thenReturn(100);
+        when(walk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 10, 0, 30));
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"summary\":\"즐거운 산책이었어요.\",\"tips\":[\"물을 주세요\"]}");
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        ArgumentCaptor<List<LlmMessage>> messages = ArgumentCaptor.forClass(List.class);
+        verify(llmClient).complete(eq("report-model"), messages.capture());
+        assertThat(messages.getValue().get(0).content()).contains("\"todaySpeedKmh\":12.0");
+        assertThat(response.getSummary()).contains("12.0km/h");
     }
 
     @Test
@@ -310,16 +336,32 @@ class WalkReportServiceTest {
     }
 
     @Test
-    void AI_요약에_숫자가_포함되어도_AI_리포트를_저장한다() {
+    void AI_요약에_임의_숫자가_포함되면_RULE_리포트로_대체한다() {
         when(llmClient.complete(eq("report-model"), anyList()))
-                .thenReturn("{\"headline\":\"산책 잘했어요\",\"summary\":\"오늘은 1.8km를 걸었어요.\","
+                .thenReturn("{\"summary\":\"오늘은 1.8km를 걸었어요.\","
                         + "\"tips\":[\"물을 주세요\"]}");
 
         var response = service.getOrCreate(new WalkReportRequestDTO(42));
 
-        assertThat(response.getSource()).isEqualTo("AI");
-        assertThat(response.getSummary()).contains("오늘은 1.8km를 걸었어요.");
-        verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("AI"), eq("report-model"));
+        assertThat(response.getSource()).isEqualTo("RULE");
+        assertThat(response.getSummary()).contains("1.8km", "32분").doesNotContain("오늘은");
+        verify(reportWriter).upsert(eq(42), any(), eq("GOOD"), eq("RULE"), eq(null));
+    }
+
+    @Test
+    void 과거_AI_캐시의_숫자_서술은_응답에서_제거한다() {
+        String factualSummary = "오늘 1.8km를 32분 동안 걸었어요. 평균 속도는 3.4km/h예요.";
+        WalkAiReport prior = savedReport(walk,
+                new WalkReportService.ReportContent("기존 제목", factualSummary + " 추가로 42분 더 걸었어요.",
+                        List.of("물을 2번 나눠 주세요", "물을 주세요")),
+                "GOOD", "AI");
+        when(reportRepository.findByWalkId(42)).thenReturn(Optional.of(prior));
+
+        var response = service.getOrCreate(new WalkReportRequestDTO(42));
+
+        assertThat(response.getSummary()).isEqualTo(factualSummary);
+        assertThat(response.getTips()).containsExactly("물을 주세요");
+        verify(llmClient, never()).complete(anyString(), anyList());
     }
 
     @Test

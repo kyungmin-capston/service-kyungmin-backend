@@ -145,11 +145,16 @@ public class WalkReportService {
 	// 이번 산책의 측정값과 이전 7일 기록을 바탕으로 AI가 참고할 사실 데이터를 구성합니다.
 	private WalkFacts buildFacts(UserPetWalk walk) {
 		UserPet pet = walk.getPet();
-		// 저장된 시각 차이를 분으로 구하고, 0분 나눗셈을 막기 위해 최소 1분으로 보정합니다.
-		long minutes = Math.max(1, Duration.between(walk.getStartAt(), walk.getEndAt()).toMinutes());
-		// DB 거리는 미터 단위이므로 킬로미터로 변환하며, 평균 속도는 km/h로 환산합니다.
+		Duration duration = Duration.between(walk.getStartAt(), walk.getEndAt());
+		if (duration.isZero() || duration.isNegative() || walk.getDistance() < 0) {
+			throw new IllegalArgumentException("Walk duration must be positive and distance must not be negative");
+		}
+		double elapsedSeconds = duration.getSeconds() + duration.getNano() / 1_000_000_000.0;
+		double elapsedMinutes = elapsedSeconds / 60.0;
+		long minutes = Math.max(1, (long) elapsedMinutes);
+		// 분 단위 절삭 없이 실제 경과 초로 평균 속도를 계산합니다.
 		double distanceKm = walk.getDistance() / 1000.0;
-		double speedKmh = distanceKm / (minutes / 60.0);
+		double speedKmh = distanceKm / (elapsedSeconds / 3600.0);
 		// 현재 산책 시작 시각 직전의 정확히 7일을 대상으로 조회 후보를 가져옵니다.
 		LocalDateTime windowStart = walk.getStartAt().minusDays(7);
 		List<UserPetWalk> recent = walkRepository.findByPetIdAndWalkDateBetweenOrderByStartAtAsc(
@@ -158,6 +163,7 @@ public class WalkReportService {
 				.filter(candidate -> !candidate.getId().equals(walk.getId()))
 				.filter(candidate -> !candidate.getStartAt().isBefore(windowStart)
 						&& candidate.getStartAt().isBefore(walk.getStartAt()))
+				.filter(candidate -> candidate.getDistance() != null && candidate.getDistance() >= 0)
 				.toList();
 
 		// 비교 기록이 없거나 평균 거리가 0이면 비교 수치가 없다는 의미로 null을 유지합니다.
@@ -175,14 +181,14 @@ public class WalkReportService {
 				walk.getEndAt(), walk.getWalkDate(), distanceKm, minutes, speedKmh, recent.size(), averageMeters,
 				averageKm, differencePercent, pet.getPetWeight(), pet.getPetBreed(), ageText(pet.getPetBirth()), ageYears,
 				breedAssessment,
-				level(walk.getDistance(), minutes, speedKmh, breedAssessment, ageYears));
+				level(walk.getDistance(), elapsedMinutes, speedKmh, breedAssessment, ageYears));
 	}
 
 	// 시간·거리·속도 중 가장 높은 상대 부담도를 반영하며, AI나 개인 기록 변화율은 등급을 정하지 않습니다.
-	private String level(int distanceMeters, long minutes, double speedKmh,
+	private String level(int distanceMeters, double elapsedMinutes, double speedKmh,
 			DatabaseDogBreedReference.Assessment breedAssessment, Integer ageYears) {
 		double referenceAdjustment = referenceAdjustment(breedAssessment, ageYears);
-		double durationRatio = minutes / (REFERENCE_WALK_MINUTES * referenceAdjustment);
+		double durationRatio = elapsedMinutes / (REFERENCE_WALK_MINUTES * referenceAdjustment);
 		double distanceRatio = distanceMeters / (referenceDistanceMeters(breedAssessment) * referenceAdjustment);
 		double speedRatio = speedKmh / (REFERENCE_SPEED_KMH * referenceAdjustment);
 		double effortRatio = Math.max(durationRatio, Math.max(distanceRatio, speedRatio));
@@ -282,7 +288,7 @@ public class WalkReportService {
 		String raw = llmClient.complete(llmProperties.reportModel(), List.of(
 				LlmMessage.system(prompt),
 				LlmMessage.user("위 산책 정보를 바탕으로 지정된 JSON 형식의 리포트를 작성해 주세요.")));
-		ReportContent generated = parseReport(raw);
+		AiContent generated = parseReport(raw);
 		String activityRecommendation = activityRecommendation(facts);
 		String narrative = activityRecommendation == null ? generated.summary()
 				: activityRecommendation + " " + generated.summary();
@@ -323,20 +329,19 @@ public class WalkReportService {
 		return "활동량이 높은 견종이라 컨디션에 맞춰 산책이나 놀이 시간을 더 챙겨 주세요.";
 	}
 
-	// 모델 JSON을 읽고 필수 필드, 위험 표현, 팁 개수와 글자 수를 검사합니다.
-	private ReportContent parseReport(String raw) throws IOException {
+	// 모델 JSON에서 사용하는 요약과 팁만 읽고, 안전 표현과 길이를 검사합니다.
+	private AiContent parseReport(String raw) throws IOException {
 		// 일부 모델이 JSON 코드 펜스를 덧붙이는 경우에만 바깥 표식을 제거합니다.
 		String json = raw == null ? "" : raw.trim()
 				.replaceFirst("(?s)^```(?:json)?\\s*", "")
 				.replaceFirst("\\s*```$", "");
 		JsonNode root = objectMapper.readTree(json);
-		String headline = requiredText(root, "headline");
 		String summary = requiredText(root, "summary");
-		if (containsUnsafeTerm(headline)) {
-			throw new IllegalArgumentException("Unsafe term in headline");
-		}
 		if (containsUnsafeTerm(summary)) {
 			throw new IllegalArgumentException("Unsafe term in summary");
+		}
+		if (containsNumericCharacter(summary)) {
+			throw new IllegalArgumentException("Numeric characters are not allowed in summary");
 		}
 		List<String> tips = new ArrayList<>();
 		JsonNode tipsNode = root.path("tips");
@@ -345,7 +350,8 @@ public class WalkReportService {
 		}
 		for (JsonNode tipNode : tipsNode) {
 			// 위험 표현이 든 개별 팁은 버리고, 구분자(|)는 저장 형식과 충돌하지 않도록 치환합니다.
-			if (tipNode.isTextual() && !containsUnsafeTerm(tipNode.asText()) && tips.size() < 3) {
+			if (tipNode.isTextual() && !containsUnsafeTerm(tipNode.asText())
+					&& !containsNumericCharacter(tipNode.asText()) && tips.size() < 3) {
 				tips.add(limitLength(tipNode.asText().replace('|', ' '), 50));
 			}
 		}
@@ -354,7 +360,7 @@ public class WalkReportService {
 			throw new IllegalArgumentException("At least one safe tip is required");
 		}
 		// 코드 포인트 단위로 제한해 한글이나 이모지가 잘린 surrogate 쌍으로 남지 않게 합니다.
-		return new ReportContent(limitLength(headline, 30), limitLength(summary, 300), tips);
+		return new AiContent(limitLength(summary, 300), tips);
 	}
 
 	// LLM 장애나 응답 검증 실패 때 동일한 facts만 사용해 항상 완결된 리포트를 만듭니다.
@@ -409,11 +415,17 @@ public class WalkReportService {
 		UserPet pet = walk.getPet();
 		List<String> tips = report.getTips() == null || report.getTips().isBlank()
 				? List.of()
-				: List.of(report.getTips().split("\\|", -1));
+				: List.of(report.getTips().split("\\|", -1)).stream()
+						.filter(tip -> !containsNumericCharacter(tip))
+						.toList();
 		String factualSummary = buildSummary(facts, "");
 		String summary = report.getSummary();
 		// 구버전 캐시 요약에 현재 facts가 없으면 사실 문장만 반환해 오래된 수치가 노출되지 않게 합니다.
 		if (summary == null || !summary.startsWith(factualSummary)) {
+			summary = factualSummary;
+		} else if ("AI".equals(report.getSource())
+				&& containsNumericCharacter(summary.substring(factualSummary.length()))) {
+			// 이전 버전에서 저장된 AI 서술의 숫자도 응답에 노출하지 않습니다.
 			summary = factualSummary;
 		}
 		return new WalkReportResponseDTO(walk.getId(), pet.getId(), pet.getPetName(), headline(facts),
@@ -458,6 +470,10 @@ public class WalkReportService {
 	private boolean containsUnsafeTerm(String text) {
 		String normalized = text.toLowerCase(Locale.ROOT);
 		return UNSAFE_TERMS.stream().anyMatch(normalized::contains);
+	}
+
+	private boolean containsNumericCharacter(String text) {
+		return text.codePoints().anyMatch(Character::isDigit);
 	}
 
 	// facts를 소수 첫째 자리까지 반올림해 모델 입력의 불필요한 정밀도를 줄입니다.
@@ -511,5 +527,8 @@ public class WalkReportService {
 		String encodedTips() {
 			return String.join("|", tips);
 		}
+	}
+
+	private record AiContent(String summary, List<String> tips) {
 	}
 }

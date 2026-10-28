@@ -30,6 +30,17 @@ public class UserPetWalkService {
     private final UserPetWalkMapper userPetWalkMapper;
 
     public UserPetWalkDTO createWalk(UserPetWalkCreateDTO dto) {
+        if (dto == null || dto.getPetId() == null || dto.getDistance() == null
+                || dto.getAverageSpeed() == null || dto.getStartAt() == null || dto.getEndAt() == null) {
+            throw new IllegalArgumentException("Required walk fields must not be null");
+        }
+        if (dto.getDistance() < 0 || dto.getAverageSpeed() < 0) {
+            throw new IllegalArgumentException("Walk distance and average speed must not be negative");
+        }
+        if (!dto.getEndAt().isAfter(dto.getStartAt())) {
+            throw new IllegalArgumentException("Walk endAt must be after startAt");
+        }
+
         UserPet pet = userPetRepository.findByIdAndDeletedAtIsNull(dto.getPetId())
                 .orElseThrow(() -> new IllegalArgumentException("Pet not found"));
 
