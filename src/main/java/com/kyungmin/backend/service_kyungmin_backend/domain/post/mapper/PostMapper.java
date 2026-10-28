@@ -12,5 +12,9 @@ public interface PostMapper {
     @Mapping(target = "categoryId", source = "category.id")
     @Mapping(target = "communityId", source = "community.id")
     @Mapping(target = "userId", source = "user.id")
+    @Mapping(target = "images", ignore = true)
+    @Mapping(target = "likeCount", ignore = true)
+    @Mapping(target = "dislikeCount", ignore = true)
+    @Mapping(target = "myReactionType", ignore = true)
     PostDTO toResponse(Post post);
 }
