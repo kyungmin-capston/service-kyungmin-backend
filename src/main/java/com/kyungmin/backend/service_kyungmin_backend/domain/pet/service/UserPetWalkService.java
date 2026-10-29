@@ -1,6 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.service;
 
 import java.util.List;
+import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -81,6 +82,16 @@ public class UserPetWalkService {
     @Transactional(readOnly = true)
     public List<UserPetWalkDTO> getWalksByPetId(Integer petId) {
         return userPetWalkRepository.findByPetId(petId).stream()
+                .map(userPetWalkMapper::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<UserPetWalkDTO> getWalksByPetIdAndDate(Integer petId, LocalDateTime date) {
+        if (date == null) {
+            throw new IllegalArgumentException("date is required");
+        }
+        return userPetWalkRepository.findByPetIdAndWalkDateOrderByStartAtAsc(petId, date.toLocalDate()).stream()
                 .map(userPetWalkMapper::toResponse)
                 .collect(Collectors.toList());
     }

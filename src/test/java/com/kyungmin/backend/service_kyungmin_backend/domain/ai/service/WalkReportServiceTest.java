@@ -35,7 +35,10 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.WalkAi
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.DogBreedRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.mapper.UserPetWalkMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetWalkRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.DailyWalkReportRequestDTO;
 
 class WalkReportServiceTest {
 
@@ -48,6 +51,7 @@ class WalkReportServiceTest {
     private final LlmProperties llmProperties = new LlmProperties(
             "test", "http://localhost", "key", "chat", "report-model", 5, true);
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final UserPetWalkMapper walkMapper = mock(UserPetWalkMapper.class);
     private final UserPetWalk walk = mock(UserPetWalk.class);
     private final UserPet pet = mock(UserPet.class);
 
@@ -57,7 +61,8 @@ class WalkReportServiceTest {
     void setUp() {
         service = new WalkReportService(walkRepository, reportRepository, reportWriter, dogBreedReference, llmClient,
                 llmProperties, objectMapper, new ByteArrayResource(
-                        "Walk report {{FACTS_JSON}}".getBytes(StandardCharsets.UTF_8)));
+                        "Walk report {{FACTS_JSON}}".getBytes(StandardCharsets.UTF_8)),
+                new ByteArrayResource("Daily report {{FACTS_JSON}}".getBytes(StandardCharsets.UTF_8)), walkMapper);
         when(breedRepository.findAll()).thenReturn(List.of(
             dogBreed("maltese", "말티즈", "maltese", "TOY_SMALL", 11, 4, "TYPICAL"),
             dogBreed("golden-retriever", "골든 리트리버", "golden retriever|골든리트리버", "LARGE", 8, 34, "TYPICAL"),
@@ -78,8 +83,49 @@ class WalkReportServiceTest {
         when(pet.getPetWeight()).thenReturn(8);
         when(reportRepository.findByWalkId(42)).thenReturn(Optional.empty());
         when(reportWriter.upsert(anyInt(), any(), anyString(), anyString(), any()))
-                .thenAnswer(invocation -> savedReport(walk, invocation.getArgument(1),
-                        invocation.getArgument(2), invocation.getArgument(3)));
+                .thenAnswer(invocation -> {
+                    Integer walkId = invocation.getArgument(0);
+                    UserPetWalk reportWalk = walkRepository.findReportSourceById(walkId).orElse(walk);
+                    return savedReport(reportWalk, invocation.getArgument(1),
+                            invocation.getArgument(2), invocation.getArgument(3));
+                });
+    }
+
+    @Test
+    void 하루_리포트는_산책목록과_산책별_리포트_및_합산_수치를_반환한다() {
+        UserPetWalk secondWalk = mock(UserPetWalk.class);
+        when(secondWalk.getId()).thenReturn(43);
+        when(secondWalk.getPet()).thenReturn(pet);
+        when(secondWalk.getDistance()).thenReturn(1200);
+        when(secondWalk.getAverageSpeed()).thenReturn(3);
+        when(secondWalk.getStartAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 17, 0));
+        when(secondWalk.getEndAt()).thenReturn(LocalDateTime.of(2026, 10, 14, 17, 20));
+        when(secondWalk.getWalkDate()).thenReturn(LocalDate.of(2026, 10, 14));
+        when(walkRepository.findByPetIdAndWalkDateOrderByStartAtAsc(7, LocalDate.of(2026, 10, 14)))
+                .thenReturn(List.of(walk, secondWalk));
+        when(walkRepository.findReportSourceById(43)).thenReturn(Optional.of(secondWalk));
+        when(reportRepository.findByWalkId(43)).thenReturn(Optional.empty());
+        when(walkMapper.toResponse(walk)).thenReturn(new UserPetWalkDTO(42, 7, 1800, 3,
+                LocalDateTime.of(2026, 10, 14, 10, 0), LocalDateTime.of(2026, 10, 14, 10, 32),
+                LocalDate.of(2026, 10, 14)));
+        when(walkMapper.toResponse(secondWalk)).thenReturn(new UserPetWalkDTO(43, 7, 1200, 3,
+                LocalDateTime.of(2026, 10, 14, 17, 0), LocalDateTime.of(2026, 10, 14, 17, 20),
+                LocalDate.of(2026, 10, 14)));
+        when(llmClient.complete(eq("report-model"), anyList()))
+                .thenReturn("{\"summary\":\"기분 좋은 하루였어요.\",\"tips\":[\"물을 챙겨 주세요\"]}");
+
+        var response = service.getOrCreateDailyReport(new DailyWalkReportRequestDTO(7,
+                LocalDateTime.of(2026, 10, 14, 0, 0)));
+
+        assertThat(response.walks()).hasSize(2);
+        assertThat(response.walkReports()).hasSize(2);
+        assertThat(response.walkReports()).extracting("walkId").containsExactly(42, 43);
+        assertThat(response.walkCount()).isEqualTo(2);
+        assertThat(response.totalDistanceMeters()).isEqualTo(3000);
+        assertThat(response.totalMinutes()).isEqualTo(52);
+        assertThat(response.averageSpeedKmh()).isEqualTo(3.5);
+        assertThat(response.source()).isEqualTo("AI");
+        assertThat(response.summary()).contains("3.0km", "52분", "2회", "기분 좋은 하루였어요.");
     }
 
         // 산책 수치 facts를 확인하고, 생성 출처와 모델명까지 저장 경계에 전달되는지 검증합니다.

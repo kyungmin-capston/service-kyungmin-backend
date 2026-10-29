@@ -21,6 +21,8 @@ import org.springframework.util.StreamUtils;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.DailyWalkReportRequestDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.DailyWalkReportResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.WalkReportRequestDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.WalkReportResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity.WalkAiReport;
@@ -30,6 +32,8 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.ai.llm.LlmProperties
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.WalkAiReportRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.mapper.UserPetWalkMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetWalkRepository;
 
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +59,8 @@ public class WalkReportService {
 	private final LlmProperties llmProperties;
 	private final ObjectMapper objectMapper;
 	private final Resource systemPrompt;
+	private final Resource dailySystemPrompt;
+	private final UserPetWalkMapper walkMapper;
 
 	// 프롬프트를 classpath 리소스로 주입해 배포 환경에 따라 파일 경로를 직접 다루지 않게 합니다.
 	public WalkReportService(
@@ -65,7 +71,9 @@ public class WalkReportService {
 			LlmClient llmClient,
 			LlmProperties llmProperties,
 			ObjectMapper objectMapper,
-			@Value("classpath:ai/prompts/walk-report-system.txt") Resource systemPrompt) {
+			@Value("classpath:ai/prompts/walk-report-system.txt") Resource systemPrompt,
+			@Value("classpath:ai/prompts/daily-walk-report-system.txt") Resource dailySystemPrompt,
+			UserPetWalkMapper walkMapper) {
 		this.walkRepository = walkRepository;
 		this.reportRepository = reportRepository;
 		this.reportWriter = reportWriter;
@@ -74,6 +82,8 @@ public class WalkReportService {
 		this.llmProperties = llmProperties;
 		this.objectMapper = objectMapper;
 		this.systemPrompt = systemPrompt;
+		this.dailySystemPrompt = dailySystemPrompt;
+		this.walkMapper = walkMapper;
 	}
 
 	/** walkId로 산책을 조회하고, 캐시 조회 또는 생성 후 리포트를 반환합니다. */
@@ -133,6 +143,84 @@ public class WalkReportService {
 		}
 		UserPetWalk walk = report.get().getWalk();
 		return Optional.of(toResponse(report.get(), walk, buildFacts(walk)));
+	}
+
+	public List<UserPetWalkDTO> getDailyWalks(Integer petId, LocalDateTime date) {
+		return loadDailyWalks(petId, date).stream()
+				.map(walkMapper::toResponse)
+				.toList();
+	}
+
+	/** 하루 산책 목록과 산책별 리포트, 합산된 일일 리포트를 반환합니다. */
+	public DailyWalkReportResponseDTO getOrCreateDailyReport(DailyWalkReportRequestDTO request) {
+		if (request == null || request.getPetId() == null || request.getDate() == null) {
+			throw new IllegalArgumentException("petId and date are required");
+		}
+		List<UserPetWalk> walks = loadDailyWalks(request.getPetId(), request.getDate());
+		if (walks.isEmpty()) {
+			throw new IllegalArgumentException("No walks found for pet and date");
+		}
+
+		List<UserPetWalkDTO> walkDtos = walks.stream().map(walkMapper::toResponse).toList();
+		List<WalkReportResponseDTO> reports = walks.stream()
+				.map(walk -> getOrCreate(new WalkReportRequestDTO(walk.getId())))
+				.toList();
+		UserPet pet = walks.get(0).getPet();
+		double totalSeconds = walks.stream()
+				.mapToDouble(walk -> {
+					Duration duration = Duration.between(walk.getStartAt(), walk.getEndAt());
+					return duration.getSeconds() + duration.getNano() / 1_000_000_000.0;
+				})
+				.sum();
+		long totalDistanceMeters = walks.stream().mapToLong(UserPetWalk::getDistance).sum();
+		long totalMinutes = Math.max(1, (long) (totalSeconds / 60.0));
+		double averageSpeedKmh = totalDistanceMeters / 1000.0 / (totalSeconds / 3600.0);
+		String factualSummary = String.format(Locale.ROOT,
+				"오늘 총 %s를 %d분 동안 %d회 산책했어요. 평균 속도는 %.1fkm/h예요.",
+				formatDistance(totalDistanceMeters), totalMinutes, walks.size(), averageSpeedKmh);
+
+		String headline = pet.getPetName() + "의 하루 산책 리포트";
+		String summary = factualSummary;
+		List<String> tips;
+		String source;
+		try {
+			Map<String, Object> values = new LinkedHashMap<>();
+			values.put("petName", pet.getPetName());
+			values.put("walkCount", walks.size());
+			values.put("totalDistanceMeters", totalDistanceMeters);
+			values.put("totalMinutes", totalMinutes);
+			values.put("averageSpeedKmh", roundToOneDecimal(averageSpeedKmh));
+			values.put("walks", reports.stream()
+					.map(report -> Map.of("headline", report.getHeadline(), "level", report.getLevel()))
+					.toList());
+			String prompt;
+			try (var promptStream = dailySystemPrompt.getInputStream()) {
+				prompt = StreamUtils.copyToString(promptStream, StandardCharsets.UTF_8)
+						.replace("{{FACTS_JSON}}", objectMapper.writeValueAsString(values));
+			}
+			AiContent generated = parseReport(llmClient.complete(llmProperties.reportModel(), List.of(
+					LlmMessage.system(prompt),
+					LlmMessage.user("오늘의 산책 정보를 바탕으로 하루 통합 리포트를 작성해 주세요."))));
+			summary = limitLength(factualSummary + " " + generated.summary(), 300);
+			tips = generated.tips();
+			source = "AI";
+		} catch (Exception exception) {
+			log.warn("Daily walk report generation failed for pet {} on {}: {}",
+					request.getPetId(), request.getDate(), exception.getMessage());
+			tips = List.of("산책 후 물을 챙겨 주세요", "오늘 산책한 만큼 편안히 쉴 수 있게 해 주세요");
+			summary = limitLength(factualSummary + " 오늘도 산책을 꾸준히 이어가셨어요.", 300);
+			source = "RULE";
+		}
+		return new DailyWalkReportResponseDTO(pet.getId(), pet.getPetName(), request.getDate(),
+				walkDtos, reports, walks.size(), totalDistanceMeters, totalMinutes, roundToOneDecimal(averageSpeedKmh),
+				limitLength(headline, 50), summary, tips, source, DISCLAIMER);
+	}
+
+	private List<UserPetWalk> loadDailyWalks(Integer petId, LocalDateTime date) {
+		if (petId == null || date == null) {
+			throw new IllegalArgumentException("petId and date are required");
+		}
+		return walkRepository.findByPetIdAndWalkDateOrderByStartAtAsc(petId, date.toLocalDate());
 	}
 
 	// walkId에 해당하는 산책과 펫 정보를 조회합니다. 기록이 없으면 생성할 수 없습니다.

@@ -1,19 +1,26 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.controller;
 
+import java.time.LocalDateTime;
+
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.DailyWalkReportRequestDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.DailyWalkReportResponseDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.FlexibleLocalDateTimeDeserializer;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.WalkReportRequestDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.WalkReportResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.service.WalkReportService;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 
@@ -45,6 +52,31 @@ public class AiWalkReportController {
             return walkReportService.findExisting(walkId)
                     .<ResponseEntity<?>>map(ResponseEntity::ok)
                     .orElseGet(() -> ResponseEntity.noContent().build());
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(exception.getMessage());
+        }
+    }
+
+    @PostMapping("/daily")
+    @Operation(summary = "하루 산책 통합 리포트 생성/조회", description = "date에 yyyy-MM-dd 형식의 날짜를 입력하면 해당 날짜의 산책 목록, 산책별 리포트, 하루 통합 AI 리포트를 반환합니다.")
+    public ResponseEntity<?> createDailyReport(@Valid @RequestBody DailyWalkReportRequestDTO request) {
+        try {
+            DailyWalkReportResponseDTO response = walkReportService.getOrCreateDailyReport(request);
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(exception.getMessage());
+        }
+    }
+
+    @GetMapping("/daily")
+    @Operation(summary = "하루 산책 목록 조회", description = "지정한 날짜의 산책 목록만 조회합니다. 리포트는 생성하지 않습니다.")
+    public ResponseEntity<?> getDailyWalks(
+            @RequestParam Integer petId,
+            @Parameter(description = "yyyy-MM-dd 형식의 날짜", example = "2026-10-28")
+            @RequestParam("date") String date) {
+        try {
+            LocalDateTime parsedDate = FlexibleLocalDateTimeDeserializer.parse(date);
+            return ResponseEntity.ok(walkReportService.getDailyWalks(petId, parsedDate));
         } catch (IllegalArgumentException exception) {
             return ResponseEntity.badRequest().body(exception.getMessage());
         }

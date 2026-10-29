@@ -26,5 +26,10 @@ public interface UserPetWalkRepository extends JpaRepository<UserPetWalk,Integer
       @Query("select w from UserPetWalk w join fetch w.pet where w.id = :walkId")
       Optional<UserPetWalk> findReportSourceById(@Param("walkId") Integer walkId);
 
+      // 특정 펫의 하루 산책을 시작 시각순으로 조회하며 펫 정보를 함께 로딩합니다.
+      @Query("select w from UserPetWalk w join fetch w.pet where w.pet.id = :petId and w.walkDate = :walkDate order by w.startAt asc")
+      List<UserPetWalk> findByPetIdAndWalkDateOrderByStartAtAsc(
+            @Param("petId") Integer petId, @Param("walkDate") LocalDate walkDate);
+
     
 }
