@@ -9,11 +9,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 산책 기본 정보, 예상 칼로리와 전체 GPS 경로를 반환하는 상세 응답이다. */
 @Getter
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
-public class PetWalkResponseDTO {
+public class UserPetWalkDetailDTO {
     private Integer walkId;
     private Integer petId;
     private Integer distance;
@@ -21,5 +22,6 @@ public class PetWalkResponseDTO {
     private LocalDateTime startAt;
     private LocalDateTime endAt;
     private LocalDate walkDate;
+    private Integer estimatedCaloriesKcal;
     private List<PetWalkPointDTO> points;
 }

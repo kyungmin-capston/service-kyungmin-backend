@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 반려견 산책 기록의 기본 정보를 반환하는 응답이다. */
 @Getter
 @Setter
 @NoArgsConstructor

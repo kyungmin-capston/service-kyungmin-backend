@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/** 반려견 산책 세션을 생성하기 위한 요청이다. */
 @Setter
 @Getter
 @NoArgsConstructor
