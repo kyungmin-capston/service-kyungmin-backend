@@ -19,8 +19,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkResponseDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDetailDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.mapper.UserPetWalkMapper;
@@ -187,7 +187,7 @@ class UserPetWalkServiceTest {
         UserPetWalk walk = walk(11, LocalDate.of(2026, 10, 2), 1_000, 4, 600);
         when(walkRepository.findById(11)).thenReturn(Optional.of(walk));
 
-        PetWalkResponseDTO result = service.getWalk(11);
+        UserPetWalkDetailDTO result = service.getWalk(11);
 
         assertThat(result.getEstimatedCaloriesKcal()).isEqualTo(12);
         assertThat(result.getDistance()).isEqualTo(1_000);

@@ -14,7 +14,7 @@ import lombok.Setter;
 @Setter
 @AllArgsConstructor
 @NoArgsConstructor
-public class PetWalkResponseDTO {
+public class UserPetWalkDetailDTO {
     private Integer walkId;
     private Integer petId;
     private Integer distance;

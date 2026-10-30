@@ -16,11 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkResponseDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSavePointRequestDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDetailDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.PetWalkPoint;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
@@ -78,7 +78,7 @@ public class UserPetWalkService {
      * @param dto 저장할 위치 정보
      * @return 저장된 경로 포인트
      */
-    public PetWalkPointDTO savePoint(Integer walkId, PetWalkSavePointRequestDTO dto) {
+    public PetWalkPointDTO savePoint(Integer walkId, PetWalkPointCreateDTO dto) {
         UserPetWalk walk = userPetWalkRepository.findById(walkId)
                 .orElseThrow(() -> new IllegalArgumentException("UserPetWalk not found"));
 
@@ -99,7 +99,7 @@ public class UserPetWalkService {
      * @return 산책 상세 응답
      */
     @Transactional(readOnly = true)
-    public PetWalkResponseDTO getWalk(Integer walkId) {
+    public UserPetWalkDetailDTO getWalk(Integer walkId) {
         UserPetWalk walk = userPetWalkRepository.findById(walkId)
                 .orElseThrow(() -> new IllegalArgumentException("UserPetWalk not found"));
 
@@ -254,8 +254,8 @@ public class UserPetWalkService {
         return Math.max(0, Duration.between(walk.getStartAt(), walk.getEndAt()).getSeconds());
     }
 
-    private PetWalkResponseDTO toWalkResponse(UserPetWalk walk) {
-        PetWalkResponseDTO response = new PetWalkResponseDTO();
+    private UserPetWalkDetailDTO toWalkResponse(UserPetWalk walk) {
+        UserPetWalkDetailDTO response = new UserPetWalkDetailDTO();
         response.setWalkId(walk.getId());
         response.setPetId(walk.getPet().getId());
         response.setDistance(walk.getDistance());

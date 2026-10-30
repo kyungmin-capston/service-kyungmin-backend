@@ -10,12 +10,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkResponseDTO;
-import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkSavePointRequestDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointCreateDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDetailDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,13 +47,13 @@ public class UserPetWalkController {
     @Operation(summary = "산책 포인트 저장", description = "산책 경로 포인트를 저장합니다.")
     public PetWalkPointDTO savePoint(
             @PathVariable("walkId") Integer walkId,
-            @RequestBody PetWalkSavePointRequestDTO dto) {
+            @RequestBody PetWalkPointCreateDTO dto) {
         return userPetWalkService.savePoint(walkId, dto);
     }
 
     @GetMapping("/{walkId}")
     @Operation(summary = "산책 상세 조회", description = "산책 기록과 포인트 목록을 조회합니다.")
-    public PetWalkResponseDTO getWalk(@PathVariable("walkId") Integer walkId) {
+    public UserPetWalkDetailDTO getWalk(@PathVariable("walkId") Integer walkId) {
         return userPetWalkService.getWalk(walkId);
     }
 

@@ -10,7 +10,7 @@ import lombok.Setter;
 @Getter
 @AllArgsConstructor
 @NoArgsConstructor
-public class PetWalkSavePointRequestDTO {
+public class PetWalkPointCreateDTO {
     private Double latitude;
     private Double longitude;
     private Double accuracy;
