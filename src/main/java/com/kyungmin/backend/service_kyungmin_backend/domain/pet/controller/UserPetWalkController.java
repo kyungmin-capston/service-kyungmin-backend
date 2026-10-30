@@ -26,8 +26,8 @@ import lombok.RequiredArgsConstructor;
 /**
  * 반려견 산책 기록 HTTP 요청을 받아 서비스 계층으로 전달한다.
  *
- * <p>요청 바인딩과 기본 형식 검증만 담당하며, 산책 생성·조회·집계 규칙은
- * {@link UserPetWalkService}에서 처리한다.</p>
+ * 요청 바인딩과 기본 형식 검증만 담당하며, 산책 생성·조회·집계 규칙은
+ * {@link UserPetWalkService}에서 처리한다.
  */
 @RestController
 @RequiredArgsConstructor
