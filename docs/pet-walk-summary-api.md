@@ -85,5 +85,5 @@ estimated kcal = 2.557 * weightKg^0.68 * distanceKm
 ## 오류 응답
 
 - `year` 또는 `month` 누락·형식 오류: `400 Bad Request`
-- `year`가 1~999,999,999 또는 `month`가 1~12 범위를 벗어남: `400 Bad Request`
+- `year`가 최근 10년(올해-9 ~ 올해, 한국 시간 기준) 또는 `month`가 1~12 범위를 벗어남: `400 Bad Request`
 - 삭제됐거나 존재하지 않는 `petId`: `404 Not Found`

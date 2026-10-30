@@ -5,7 +5,9 @@ import java.math.RoundingMode;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.Year;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -44,6 +46,8 @@ public class UserPetWalkService {
     private static final double TRANSPORT_COST_FACTOR = 2.557;
     private static final double BODY_WEIGHT_EXPONENT = 0.68;
     private static final double METERS_PER_KILOMETER = 1_000.0;
+    private static final ZoneId SERVICE_ZONE = ZoneId.of("Asia/Seoul");
+    private static final int SUMMARY_YEAR_RANGE = 10;
 
     private final UserPetWalkRepository userPetWalkRepository;
     private final UserPetRepository userPetRepository;
@@ -89,7 +93,7 @@ public class UserPetWalkService {
         walk.addPoint(point);
 
         userPetWalkRepository.save(walk);
-        return toPointDto(point);
+        return userPetWalkMapper.toPointResponse(point);
     }
 
     /**
@@ -103,7 +107,7 @@ public class UserPetWalkService {
         UserPetWalk walk = userPetWalkRepository.findById(walkId)
                 .orElseThrow(() -> new IllegalArgumentException("UserPetWalk not found"));
 
-        return toWalkResponse(walk);
+        return toWalkDetailDto(walk);
     }
 
     /**
@@ -123,7 +127,7 @@ public class UserPetWalkService {
      * 특정 반려견의 해당 월 날짜별 통계를 계산한다.
      *
      * @param petId 반려견 식별자
-     * @param year 조회 연도(1~999,999,999)
+     * @param year 조회 연도(올해-9 ~ 올해, 한국 시간 기준)
      * @param month 조회 월(1~12)
      * @return 산책한 날짜의 일별 통계 목록(기록이 없으면 빈 목록)
      */
@@ -140,6 +144,21 @@ public class UserPetWalkService {
         return summarizeWalksByDay(pet, walks);
     }
 
+    /** 조회 기간이 올해를 포함한 최근 10년 이내인지 검증하고 월 단위 값으로 변환한다. */
+    private YearMonth toTargetMonth(int year, int month) {
+        int currentYear = Year.now(SERVICE_ZONE).getValue();
+        int oldestYear = currentYear - SUMMARY_YEAR_RANGE + 1;
+        if (year < oldestYear || year > currentYear || month < 1 || month > 12) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.");
+        }
+        try {
+            return YearMonth.of(year, month);
+        } catch (DateTimeException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.", exception);
+        }
+    }
+
     /** 조회한 산책을 날짜별로 묶어 일별 통계만 구성한다. */
     private List<PetWalkDailySummaryDTO> summarizeWalksByDay(UserPet pet, List<UserPetWalk> walks) {
         return walks.stream()
@@ -149,7 +168,7 @@ public class UserPetWalkService {
                         Collectors.toList()))
                 .entrySet().stream()
                 .map(entry -> toDailySummary(pet.getPetWeight(), entry.getKey(), entry.getValue()))
-                .toList();
+                .collect(Collectors.toList());
     }
 
     /** 같은 날짜의 산책들을 하나의 일별 통계로 합산한다. */
@@ -225,7 +244,7 @@ public class UserPetWalkService {
             if (distanceMeters <= 0 || averageSpeed == null || averageSpeed <= 0) {
                 continue;
             }
-            double walkDistanceKm = distanceMeters / 1_000.0;
+            double walkDistanceKm = distanceMeters / METERS_PER_KILOMETER;
             distanceKm += walkDistanceKm;
             inferredActiveHours += walkDistanceKm / averageSpeed;
         }
@@ -254,35 +273,9 @@ public class UserPetWalkService {
         return Math.max(0, Duration.between(walk.getStartAt(), walk.getEndAt()).getSeconds());
     }
 
-    private UserPetWalkDetailDTO toWalkResponse(UserPetWalk walk) {
-        UserPetWalkDetailDTO response = new UserPetWalkDetailDTO();
-        response.setWalkId(walk.getId());
-        response.setPetId(walk.getPet().getId());
-        response.setDistance(walk.getDistance());
-        response.setAverageSpeed(walk.getAverageSpeed());
-        response.setStartAt(walk.getStartAt());
-        response.setEndAt(walk.getEndAt());
-        response.setWalkDate(walk.getWalkDate());
-        response.setEstimatedCaloriesKcal(estimateCalories(
-                walk.getPet().getPetWeight(), validDistanceMeters(walk)));
-        response.setPoints(walk.getPoints().stream().map(this::toPointDto).collect(Collectors.toList()));
-        return response;
-    }
-
-    /** 조회 기간의 비즈니스 범위를 검증하고 월 단위 값으로 변환한다. */
-    private YearMonth toTargetMonth(int year, int month) {
-        if (year < 1 || year > 999_999_999 || month < 1 || month > 12) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.");
-        }
-        try {
-            return YearMonth.of(year, month);
-        } catch (DateTimeException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "유효하지 않은 연도 또는 월입니다.", exception);
-        }
-    }
-
-    private PetWalkPointDTO toPointDto(PetWalkPoint point) {
-        return new PetWalkPointDTO(point.getId(), point.getLatitude(), point.getLongitude(), point.getAccuracy());
+    private UserPetWalkDetailDTO toWalkDetailDto(UserPetWalk walk) {
+        UserPetWalkDetailDTO dto = userPetWalkMapper.toDetailResponse(walk);
+        dto.setEstimatedCaloriesKcal(estimateCalories(walk.getPet().getPetWeight(), validDistanceMeters(walk)));
+        return dto;
     }
 }

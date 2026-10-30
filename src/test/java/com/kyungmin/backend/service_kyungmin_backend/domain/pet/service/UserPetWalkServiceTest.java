@@ -7,6 +7,8 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Year;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -35,8 +38,7 @@ class UserPetWalkServiceTest {
     private UserPetWalkRepository walkRepository;
     @Mock
     private UserPetRepository petRepository;
-    @Mock
-    private UserPetWalkMapper walkMapper;
+    private final UserPetWalkMapper walkMapper = Mappers.getMapper(UserPetWalkMapper.class);
 
     private UserPetWalkService service;
     private UserPet pet;
@@ -245,16 +247,29 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    @DisplayName("올해를 포함한 최근 10년 중 가장 오래된 연도는 조회할 수 있다")
+    void acceptsOldestYearInSummaryRange() {
+        int oldestYear = Year.now(ZoneId.of("Asia/Seoul")).getValue() - 9;
+        when(petRepository.findByIdAndDeletedAtIsNull(1)).thenReturn(Optional.of(pet));
+        when(walkRepository.findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
+                1, LocalDate.of(oldestYear, 1, 1), LocalDate.of(oldestYear, 1, 31)))
+                .thenReturn(List.of());
+
+        assertThat(service.getWalkSummary(1, oldestYear, 1)).isEmpty();
+    }
+
+    @Test
     @DisplayName("유효 범위를 벗어난 연도와 월은 HTTP 400 예외를 발생시킨다")
     void rejectsInvalidPeriod() {
         // When / Then
         assertThatThrownBy(() -> service.getWalkSummary(1, 2026, 13))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
-        assertThatThrownBy(() -> service.getWalkSummary(1, 0, 10))
+        int currentYear = Year.now(ZoneId.of("Asia/Seoul")).getValue();
+        assertThatThrownBy(() -> service.getWalkSummary(1, currentYear - 10, 12))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
-        assertThatThrownBy(() -> service.getWalkSummary(1, 1_000_000_000, 10))
+        assertThatThrownBy(() -> service.getWalkSummary(1, currentYear + 1, 1))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
     }
