@@ -174,13 +174,14 @@ public class UserPetWalkService {
     /** 같은 날짜의 산책들을 하나의 일별 통계로 합산한다. */
     private PetWalkDailySummaryDTO toDailySummary(
             Integer weightKg, LocalDate walkDate, List<UserPetWalk> walks) {
-        return new PetWalkDailySummaryDTO(
-                walkDate,
-                walks.size(),
-                walks.stream().mapToLong(this::validDistanceMeters).sum(),
-                walks.stream().mapToLong(this::elapsedDurationSeconds).sum(),
-                calculateAggregateAverageSpeed(walks),
-                sumEstimatedCalories(weightKg, walks));
+        PetWalkDailySummaryDTO dto = new PetWalkDailySummaryDTO();
+        dto.setWalkDate(walkDate);
+        dto.setWalkCount((long) walks.size());
+        dto.setTotalDistanceMeters(walks.stream().mapToLong(this::validDistanceMeters).sum());
+        dto.setTotalDurationSeconds(walks.stream().mapToLong(this::elapsedDurationSeconds).sum());
+        dto.setAverageSpeedKmh(calculateAggregateAverageSpeed(walks));
+        dto.setEstimatedCaloriesKcal(sumEstimatedCalories(weightKg, walks));
+        return dto;
     }
 
     /**
@@ -195,18 +196,14 @@ public class UserPetWalkService {
             return null;
         }
         long totalCalories = walks.stream()
-                .mapToLong(walk -> estimateCalories(
+                .mapToLong(walk -> calculateCalories(
                         weightKg, validDistanceMeters(walk)))
                 .sum();
         return (int) Math.min(Integer.MAX_VALUE, totalCalories);
     }
 
     /**
-     * 반려견의 현재 체중과 이동 거리로 이동 에너지를 정수 kcal 단위로 추정한다.
-     * 육상 포유류 이동 비용 회귀식을 kcal/km로 환산한
-     * {@code 2.557 * weightKg^0.68 * distanceKm}을 사용한다. 품종, 보행,
-     * 경사, 휴식 및 냄새 맡기 등을 반영하지 못하므로 실제 총 소비 칼로리가 아닌
-     * 예상값이며, 반려견 이외 동물에는 적용하지 않는다.
+     * 체중이 유효한 경우에만 예상 칼로리를 계산한다.
      *
      * @param weightKg 현재 반려견 체중(kg)
      * @param distanceMeters 이동 거리(m)
@@ -216,6 +213,22 @@ public class UserPetWalkService {
         if (weightKg == null || weightKg <= 0) {
             return null;
         }
+        return calculateCalories(weightKg, distanceMeters);
+    }
+
+    /**
+     * 반려견의 현재 체중과 이동 거리로 이동 에너지를 정수 kcal 단위로 추정한다.
+     * 육상 포유류 이동 비용 회귀식을 kcal/km로 환산한
+     * {@code 2.557 * weightKg^0.68 * distanceKm}을 사용한다. 품종, 보행,
+     * 경사, 휴식 및 냄새 맡기 등을 반영하지 못하므로 실제 총 소비 칼로리가 아닌
+     * 예상값이며, 반려견 이외 동물에는 적용하지 않는다.
+     * 체중 검증은 호출하는 쪽에서 끝낸 뒤 호출한다.
+     *
+     * @param weightKg 현재 반려견 체중(kg, 0보다 큼)
+     * @param distanceMeters 이동 거리(m)
+     * @return 반올림한 예상 kcal
+     */
+    private int calculateCalories(int weightKg, long distanceMeters) {
         if (distanceMeters <= 0) {
             return 0;
         }
@@ -273,9 +286,12 @@ public class UserPetWalkService {
         return Math.max(0, Duration.between(walk.getStartAt(), walk.getEndAt()).getSeconds());
     }
 
+    /** 응답 거리와 예상 칼로리가 같은 기준이 되도록 보정된 거리를 함께 사용한다. */
     private UserPetWalkDetailDTO toWalkDetailDto(UserPetWalk walk) {
+        long distanceMeters = validDistanceMeters(walk);
         UserPetWalkDetailDTO dto = userPetWalkMapper.toDetailResponse(walk);
-        dto.setEstimatedCaloriesKcal(estimateCalories(walk.getPet().getPetWeight(), validDistanceMeters(walk)));
+        dto.setDistance((int) distanceMeters);
+        dto.setEstimatedCaloriesKcal(estimateCalories(walk.getPet().getPetWeight(), distanceMeters));
         return dto;
     }
 }

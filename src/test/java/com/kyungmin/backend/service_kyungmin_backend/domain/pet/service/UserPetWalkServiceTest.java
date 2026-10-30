@@ -197,15 +197,20 @@ class UserPetWalkServiceTest {
     }
 
     @Test
-    @DisplayName("상세 조회에서 거리가 0 또는 음수이면 예상 칼로리는 0이다")
-    void returnsZeroCaloriesForNonPositiveDetailDistance() {
+    @DisplayName("상세 조회에서 거리가 0 또는 음수이면 거리와 예상 칼로리를 모두 0으로 반환한다")
+    void returnsZeroDistanceAndCaloriesForNonPositiveDetailDistance() {
         UserPetWalk zeroDistance = walk(11, LocalDate.of(2026, 10, 2), 0, 0, 600);
         UserPetWalk negativeDistance = walk(12, LocalDate.of(2026, 10, 2), -100, 0, 600);
         when(walkRepository.findById(11)).thenReturn(Optional.of(zeroDistance));
         when(walkRepository.findById(12)).thenReturn(Optional.of(negativeDistance));
 
-        assertThat(service.getWalk(11).getEstimatedCaloriesKcal()).isZero();
-        assertThat(service.getWalk(12).getEstimatedCaloriesKcal()).isZero();
+        UserPetWalkDetailDTO zeroResult = service.getWalk(11);
+        UserPetWalkDetailDTO negativeResult = service.getWalk(12);
+
+        assertThat(zeroResult.getDistance()).isZero();
+        assertThat(zeroResult.getEstimatedCaloriesKcal()).isZero();
+        assertThat(negativeResult.getDistance()).isZero();
+        assertThat(negativeResult.getEstimatedCaloriesKcal()).isZero();
     }
 
     @Test

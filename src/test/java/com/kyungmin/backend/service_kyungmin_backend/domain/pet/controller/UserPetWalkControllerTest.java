@@ -37,8 +37,13 @@ class UserPetWalkControllerTest {
     @Test
     @DisplayName("유효한 연도와 월로 조회하면 일별 산책 통계를 JSON 배열로 반환한다")
     void returnsDailyWalkSummaries() throws Exception {
-        PetWalkDailySummaryDTO daily = new PetWalkDailySummaryDTO(
-                LocalDate.of(2026, 10, 2), 3, 4_200, 3_600, 4.2, 51);
+        PetWalkDailySummaryDTO daily = new PetWalkDailySummaryDTO();
+        daily.setWalkDate(LocalDate.of(2026, 10, 2));
+        daily.setWalkCount(3L);
+        daily.setTotalDistanceMeters(4_200L);
+        daily.setTotalDurationSeconds(3_600L);
+        daily.setAverageSpeedKmh(4.2);
+        daily.setEstimatedCaloriesKcal(51);
         when(service.getWalkSummary(7, 2026, 10)).thenReturn(List.of(daily));
 
         mockMvc.perform(get("/api/pet-walks/pet/7/summary")
