@@ -44,6 +44,7 @@ class UserPetWalkControllerTest {
         daily.setTotalDurationSeconds(3_600L);
         daily.setAverageSpeedKmh(4.2);
         daily.setEstimatedCaloriesKcal(51);
+        daily.setIntensityLevel("GOOD");
         when(service.getWalkSummary(7, 2026, 10)).thenReturn(List.of(daily));
 
         mockMvc.perform(get("/api/pet-walks/pet/7/summary")
@@ -55,7 +56,8 @@ class UserPetWalkControllerTest {
                 .andExpect(jsonPath("$[0].totalDistanceMeters").value(4_200))
                 .andExpect(jsonPath("$[0].totalDurationSeconds").value(3_600))
                 .andExpect(jsonPath("$[0].averageSpeedKmh").value(4.2))
-                .andExpect(jsonPath("$[0].estimatedCaloriesKcal").value(51));
+                .andExpect(jsonPath("$[0].estimatedCaloriesKcal").value(51))
+                .andExpect(jsonPath("$[0].intensityLevel").value("GOOD"));
     }
 
     @Test

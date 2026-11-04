@@ -22,6 +22,10 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.ai.service.WalkRepor
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -59,6 +63,11 @@ public class AiWalkReportController {
 
     @PostMapping("/daily")
     @Operation(summary = "하루 산책 통합 리포트 생성/조회", description = "date에 yyyy-MM-dd 형식의 날짜를 입력하면 해당 날짜의 산책 목록, 산책별 리포트, 하루 통합 AI 리포트를 반환합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "하루 산책 통합 리포트",
+                    content = @Content(schema = @Schema(implementation = DailyWalkReportResponseDTO.class))),
+            @ApiResponse(responseCode = "400", description = "요청 날짜 또는 산책 데이터 오류")
+    })
     public ResponseEntity<?> createDailyReport(@Valid @RequestBody DailyWalkReportRequestDTO request) {
         try {
             DailyWalkReportResponseDTO response = walkReportService.getOrCreateDailyReport(request);

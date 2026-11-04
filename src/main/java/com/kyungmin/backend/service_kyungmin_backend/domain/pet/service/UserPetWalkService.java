@@ -6,6 +6,7 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
 import java.time.Year;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.service.DatabaseDogBreedReference;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
@@ -47,12 +49,16 @@ public class UserPetWalkService {
     private static final double TRANSPORT_COST_FACTOR = 2.557;
     private static final double BODY_WEIGHT_EXPONENT = 0.68;
     private static final double METERS_PER_KILOMETER = 1_000.0;
+    private static final double DAILY_REFERENCE_DURATION_MINUTES = 90.0;
+    private static final double DAILY_REFERENCE_SPEED_KMH = 6.5;
+    private static final double UNKNOWN_BREED_DAILY_DISTANCE_METERS = 6_000.0;
     private static final ZoneId SERVICE_ZONE = ZoneId.of("Asia/Seoul");
     private static final int SUMMARY_YEAR_RANGE = 10;
 
     private final UserPetWalkRepository userPetWalkRepository;
     private final UserPetRepository userPetRepository;
     private final UserPetWalkMapper userPetWalkMapper;
+    private final DatabaseDogBreedReference dogBreedReference;
 
     /**
      * 산책 기록을 생성한다. 산책 날짜가 없으면 시작 시각의 날짜를 사용한다.
@@ -163,7 +169,32 @@ public class UserPetWalkService {
                 .findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
                         petId, targetMonth.atDay(1), targetMonth.atEndOfMonth());
 
-        return summarizeWalksByDay(pet, walks);
+        LocalDate today = LocalDate.now(SERVICE_ZONE);
+        Integer currentAgeYears = ageYearsAt(pet.getPetBirth(), today);
+        DatabaseDogBreedReference.Assessment breedAssessment = walks.isEmpty()
+                ? null
+                : dogBreedReference.assess(pet.getPetBreed(), pet.getPetWeight(), currentAgeYears);
+        return summarizeWalksByDay(pet, breedAssessment, walks);
+    }
+
+    /**
+     * 하루 통합 리포트에서 사용할 해당 날짜의 거리·칼로리·강도 집계를 반환한다.
+     */
+    @Transactional(readOnly = true)
+    public PetWalkDailySummaryDTO getDailyWalkSummary(Integer petId, LocalDate walkDate) {
+        if (petId == null || walkDate == null) {
+            throw new IllegalArgumentException("petId and walkDate are required");
+        }
+
+        UserPet pet = userPetRepository.findByIdAndDeletedAtIsNull(petId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pet not found"));
+        List<UserPetWalk> walks = userPetWalkRepository
+                .findByPetIdAndWalkDateOrderByStartAtAsc(petId, walkDate);
+        Integer ageYears = ageYearsAt(pet.getPetBirth(), walkDate);
+        DatabaseDogBreedReference.Assessment breedAssessment = walks.isEmpty()
+                ? null
+                : dogBreedReference.assess(pet.getPetBreed(), pet.getPetWeight(), ageYears);
+        return toDailySummary(pet.getPetWeight(), pet.getPetBirth(), breedAssessment, walkDate, walks);
     }
 
     /** 조회 기간이 올해를 포함한 최근 10년 이내인지 검증하고 월 단위 값으로 변환한다. */
@@ -182,28 +213,113 @@ public class UserPetWalkService {
     }
 
     /** 조회한 산책을 날짜별로 묶어 일별 통계만 구성한다. */
-    private List<PetWalkDailySummaryDTO> summarizeWalksByDay(UserPet pet, List<UserPetWalk> walks) {
+    private List<PetWalkDailySummaryDTO> summarizeWalksByDay(
+            UserPet pet, DatabaseDogBreedReference.Assessment breedAssessment, List<UserPetWalk> walks) {
         return walks.stream()
                 .collect(Collectors.groupingBy(
                         UserPetWalk::getWalkDate,
                         LinkedHashMap::new,
                         Collectors.toList()))
                 .entrySet().stream()
-                .map(entry -> toDailySummary(pet.getPetWeight(), entry.getKey(), entry.getValue()))
+                .map(entry -> toDailySummary(
+                        pet.getPetWeight(), pet.getPetBirth(), breedAssessment,
+                        entry.getKey(), entry.getValue()))
                 .collect(Collectors.toList());
     }
 
     /** 같은 날짜의 산책들을 하나의 일별 통계로 합산한다. */
     private PetWalkDailySummaryDTO toDailySummary(
-            Integer weightKg, LocalDate walkDate, List<UserPetWalk> walks) {
+            Integer weightKg, LocalDate birthDate, DatabaseDogBreedReference.Assessment breedAssessment,
+            LocalDate walkDate, List<UserPetWalk> walks) {
         PetWalkDailySummaryDTO dto = new PetWalkDailySummaryDTO();
         dto.setWalkDate(walkDate);
         dto.setWalkCount((long) walks.size());
-        dto.setTotalDistanceMeters(walks.stream().mapToLong(this::validDistanceMeters).sum());
-        dto.setTotalDurationSeconds(walks.stream().mapToLong(this::elapsedDurationSeconds).sum());
-        dto.setAverageSpeedKmh(calculateAggregateAverageSpeed(walks));
+        long totalDistanceMeters = walks.stream().mapToLong(this::validDistanceMeters).sum();
+        long totalDurationSeconds = walks.stream().mapToLong(this::elapsedDurationSeconds).sum();
+        long activeDurationSeconds = calculateAggregateActiveDurationSeconds(walks);
+        double averageSpeedKmh = calculateAggregateAverageSpeed(walks);
+        dto.setTotalDistanceMeters(totalDistanceMeters);
+        dto.setTotalDurationSeconds(totalDurationSeconds);
+        dto.setAverageSpeedKmh(averageSpeedKmh);
         dto.setEstimatedCaloriesKcal(sumEstimatedCalories(weightKg, walks));
+        dto.setIntensityLevel(dailyIntensityLevel(
+                totalDistanceMeters, activeDurationSeconds, averageSpeedKmh, breedAssessment,
+                ageYearsAt(birthDate, walkDate)));
         return dto;
+    }
+
+    private Integer ageYearsAt(LocalDate birthDate, LocalDate referenceDate) {
+        return birthDate == null || birthDate.isAfter(referenceDate)
+                ? null
+                : Period.between(birthDate, referenceDate).getYears();
+    }
+
+    /**
+     * 하루 합산 시간·거리와 가중 평균 속도 중 가장 높은 부담 비율로 일일 강도를 분류한다.
+     * 일일 전용 기준을 사용하며 견종 활동 특성은 기준을, 노령 여부는 부담 보정을 반영한다.
+     */
+    private String dailyIntensityLevel(long distanceMeters, long durationSeconds, double speedKmh,
+            DatabaseDogBreedReference.Assessment breedAssessment, Integer ageYears) {
+        double adjustment = 1.0;
+        if (breedAssessment != null && "HIGHER".equals(breedAssessment.activityNeed())) {
+            adjustment *= 1.25;
+        }
+        boolean senior = breedAssessment != null
+                ? ageYears != null && ageYears >= breedAssessment.seniorAgeThresholdYears()
+                : ageYears != null && ageYears >= 10;
+        if (senior) {
+            adjustment *= 0.75;
+        }
+
+        double durationRatio = durationSeconds / 60.0 / (DAILY_REFERENCE_DURATION_MINUTES * adjustment);
+        double distanceRatio = distanceMeters / (dailyReferenceDistanceMeters(breedAssessment) * adjustment);
+        double baseRatio = Math.max(durationRatio, distanceRatio);
+        double paceFactor = Math.max(0.75, Math.min(1.5, speedKmh / DAILY_REFERENCE_SPEED_KMH));
+        double effortRatio = baseRatio * paceFactor;
+
+        if (effortRatio < 0.25) {
+            return "VERY_LOW";
+        }
+        if (effortRatio < 0.5) {
+            return "LOW";
+        }
+        if (effortRatio < 1.0) {
+            return "GOOD";
+        }
+        if (effortRatio < 1.75) {
+            return "HIGH";
+        }
+        return "VERY_HIGH";
+    }
+
+    private double dailyReferenceDistanceMeters(DatabaseDogBreedReference.Assessment breedAssessment) {
+        if (breedAssessment == null) {
+            return UNKNOWN_BREED_DAILY_DISTANCE_METERS;
+        }
+        return switch (breedAssessment.sizeGroup()) {
+            case "TOY_SMALL" -> 3_000.0;
+            case "SMALL" -> 5_000.0;
+            case "MEDIUM" -> 8_000.0;
+            case "LARGE" -> 10_000.0;
+            default -> UNKNOWN_BREED_DAILY_DISTANCE_METERS;
+        };
+    }
+
+    /**
+     * 저장된 정수 평균 속도로 일시정지를 제외한 활동 시간을 근사한다.
+     * 속도가 없거나 유효하지 않은 기록은 시간 합산에서 제외한다.
+     */
+    private long calculateAggregateActiveDurationSeconds(List<UserPetWalk> walks) {
+        double activeHours = 0;
+        for (UserPetWalk walk : walks) {
+            long distanceMeters = validDistanceMeters(walk);
+            Integer averageSpeed = walk.getAverageSpeed();
+            if (distanceMeters <= 0 || averageSpeed == null || averageSpeed <= 0) {
+                continue;
+            }
+            activeHours += (distanceMeters / METERS_PER_KILOMETER) / averageSpeed;
+        }
+        return Math.round(activeHours * 3_600);
     }
 
     /**

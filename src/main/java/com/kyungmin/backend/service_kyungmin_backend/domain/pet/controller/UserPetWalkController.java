@@ -77,7 +77,7 @@ public class UserPetWalkController {
     }
 
     @GetMapping("/pet/{petId}/summary")
-    @Operation(summary = "반려견 일별 산책 통계", description = "특정 반려견의 해당 월 날짜별 산책 통계를 조회합니다.")
+    @Operation(summary = "반려견 일별 산책 통계", description = "특정 반려견의 해당 월 날짜별 산책 통계와 일일 부담 강도를 조회합니다.")
     public List<PetWalkDailySummaryDTO> getWalkSummary(
             @PathVariable("petId") Integer petId,
             @RequestParam("year") int year,

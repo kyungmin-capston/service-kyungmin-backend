@@ -12,11 +12,11 @@ import lombok.RequiredArgsConstructor;
 
 @Component
 @RequiredArgsConstructor
-class DatabaseDogBreedReference {
+public class DatabaseDogBreedReference {
 
     private final DogBreedRepository dogBreedRepository;
 
-    Assessment assess(String breedName, Integer weightKg, Integer ageYears) {
+    public Assessment assess(String breedName, Integer weightKg, Integer ageYears) {
         if (breedName == null || breedName.isBlank()) {
             return null;
         }
@@ -49,7 +49,7 @@ class DatabaseDogBreedReference {
         return breedName.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
-    record Assessment(String canonicalBreed, String sizeGroup, int seniorAgeThresholdYears, String seniorStatus,
+    public record Assessment(String canonicalBreed, String sizeGroup, int seniorAgeThresholdYears, String seniorStatus,
             int referenceMaxWeightKg, String weightReferenceStatus, String activityNeed) {
     }
 }

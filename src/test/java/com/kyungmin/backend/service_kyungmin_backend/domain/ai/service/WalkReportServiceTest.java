@@ -35,9 +35,11 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.WalkAi
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.repository.DogBreedRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.mapper.UserPetWalkMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetWalkRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.dto.DailyWalkReportRequestDTO;
 
 class WalkReportServiceTest {
@@ -52,6 +54,7 @@ class WalkReportServiceTest {
             "test", "http://localhost", "key", "chat", "report-model", 5, true);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final UserPetWalkMapper walkMapper = mock(UserPetWalkMapper.class);
+    private final UserPetWalkService userPetWalkService = mock(UserPetWalkService.class);
     private final UserPetWalk walk = mock(UserPetWalk.class);
     private final UserPet pet = mock(UserPet.class);
 
@@ -62,7 +65,8 @@ class WalkReportServiceTest {
         service = new WalkReportService(walkRepository, reportRepository, reportWriter, dogBreedReference, llmClient,
                 llmProperties, objectMapper, new ByteArrayResource(
                         "Walk report {{FACTS_JSON}}".getBytes(StandardCharsets.UTF_8)),
-                new ByteArrayResource("Daily report {{FACTS_JSON}}".getBytes(StandardCharsets.UTF_8)), walkMapper);
+                new ByteArrayResource("Daily report {{FACTS_JSON}}".getBytes(StandardCharsets.UTF_8)),
+                walkMapper, userPetWalkService);
         when(breedRepository.findAll()).thenReturn(List.of(
             dogBreed("maltese", "말티즈", "maltese", "TOY_SMALL", 11, 4, "TYPICAL"),
             dogBreed("golden-retriever", "골든 리트리버", "golden retriever|골든리트리버", "LARGE", 8, 34, "TYPICAL"),
@@ -103,6 +107,9 @@ class WalkReportServiceTest {
         when(secondWalk.getWalkDate()).thenReturn(LocalDate.of(2026, 10, 14));
         when(walkRepository.findByPetIdAndWalkDateOrderByStartAtAsc(7, LocalDate.of(2026, 10, 14)))
                 .thenReturn(List.of(walk, secondWalk));
+        when(userPetWalkService.getDailyWalkSummary(7, LocalDate.of(2026, 10, 14)))
+                .thenReturn(new PetWalkDailySummaryDTO(
+                        LocalDate.of(2026, 10, 14), 2L, 3000L, 3120L, 3.5, 51, "GOOD"));
         when(walkRepository.findReportSourceById(43)).thenReturn(Optional.of(secondWalk));
         when(reportRepository.findByWalkId(43)).thenReturn(Optional.empty());
         when(walkMapper.toResponse(walk)).thenReturn(new UserPetWalkDTO(42, 7, 1800, 3,
@@ -124,6 +131,8 @@ class WalkReportServiceTest {
         assertThat(response.totalDistanceMeters()).isEqualTo(3000);
         assertThat(response.totalMinutes()).isEqualTo(52);
         assertThat(response.averageSpeedKmh()).isEqualTo(3.5);
+        assertThat(response.intensityLevel()).isEqualTo("GOOD");
+        assertThat(response.estimatedCaloriesKcal()).isEqualTo(51);
         assertThat(response.source()).isEqualTo("AI");
         assertThat(response.summary()).contains("3.0km", "52분", "2회", "기분 좋은 하루였어요.");
     }

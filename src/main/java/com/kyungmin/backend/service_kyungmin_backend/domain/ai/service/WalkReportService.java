@@ -35,6 +35,8 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWa
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.mapper.UserPetWalkMapper;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.repository.UserPetWalkRepository;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -61,6 +63,7 @@ public class WalkReportService {
 	private final Resource systemPrompt;
 	private final Resource dailySystemPrompt;
 	private final UserPetWalkMapper walkMapper;
+	private final UserPetWalkService userPetWalkService;
 
 	// 프롬프트를 classpath 리소스로 주입해 배포 환경에 따라 파일 경로를 직접 다루지 않게 합니다.
 	public WalkReportService(
@@ -73,7 +76,8 @@ public class WalkReportService {
 			ObjectMapper objectMapper,
 			@Value("classpath:ai/prompts/walk-report-system.txt") Resource systemPrompt,
 			@Value("classpath:ai/prompts/daily-walk-report-system.txt") Resource dailySystemPrompt,
-			UserPetWalkMapper walkMapper) {
+			UserPetWalkMapper walkMapper,
+			UserPetWalkService userPetWalkService) {
 		this.walkRepository = walkRepository;
 		this.reportRepository = reportRepository;
 		this.reportWriter = reportWriter;
@@ -84,6 +88,7 @@ public class WalkReportService {
 		this.systemPrompt = systemPrompt;
 		this.dailySystemPrompt = dailySystemPrompt;
 		this.walkMapper = walkMapper;
+		this.userPetWalkService = userPetWalkService;
 	}
 
 	/** walkId로 산책을 조회하고, 캐시 조회 또는 생성 후 리포트를 반환합니다. */
@@ -166,6 +171,8 @@ public class WalkReportService {
 				.map(walk -> getOrCreate(new WalkReportRequestDTO(walk.getId())))
 				.toList();
 		UserPet pet = walks.get(0).getPet();
+		PetWalkDailySummaryDTO dailyMetrics = userPetWalkService.getDailyWalkSummary(
+				request.getPetId(), request.getDate().toLocalDate());
 		double totalSeconds = walks.stream()
 				.mapToDouble(walk -> {
 					Duration duration = Duration.between(walk.getStartAt(), walk.getEndAt());
@@ -213,6 +220,7 @@ public class WalkReportService {
 		}
 		return new DailyWalkReportResponseDTO(pet.getId(), pet.getPetName(), request.getDate(),
 				walkDtos, reports, walks.size(), totalDistanceMeters, totalMinutes, roundToOneDecimal(averageSpeedKmh),
+				dailyMetrics.getIntensityLevel(), dailyMetrics.getEstimatedCaloriesKcal(),
 				limitLength(headline, 50), summary, tips, source, DISCLAIMER);
 	}
 

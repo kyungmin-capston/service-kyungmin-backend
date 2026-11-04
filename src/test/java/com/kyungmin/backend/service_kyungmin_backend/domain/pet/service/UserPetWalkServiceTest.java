@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.service.DatabaseDogBreedReference;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDetailDTO;
@@ -40,6 +41,8 @@ class UserPetWalkServiceTest {
     private UserPetWalkRepository walkRepository;
     @Mock
     private UserPetRepository petRepository;
+    @Mock
+    private DatabaseDogBreedReference dogBreedReference;
     private final UserPetWalkMapper walkMapper = Mappers.getMapper(UserPetWalkMapper.class);
 
     private UserPetWalkService service;
@@ -47,7 +50,7 @@ class UserPetWalkServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserPetWalkService(walkRepository, petRepository, walkMapper);
+        service = new UserPetWalkService(walkRepository, petRepository, walkMapper, dogBreedReference);
         pet = new UserPet();
         pet.setId(1);
         pet.setPetWeight(10);
@@ -84,6 +87,7 @@ class UserPetWalkServiceTest {
         assertThat(result.getFirst().getTotalDurationSeconds()).isEqualTo(900);
         assertThat(result.getFirst().getAverageSpeedKmh()).isEqualTo(4.0);
         assertThat(result.getFirst().getEstimatedCaloriesKcal()).isEqualTo(12);
+        assertThat(result.getFirst().getIntensityLevel()).isEqualTo("VERY_LOW");
     }
 
     @Test
@@ -109,6 +113,7 @@ class UserPetWalkServiceTest {
         assertThat(result.getFirst().getTotalDurationSeconds()).isEqualTo(2_400);
         assertThat(result.getFirst().getAverageSpeedKmh()).isEqualTo(5.1);
         assertThat(result.getFirst().getEstimatedCaloriesKcal()).isEqualTo(36);
+        assertThat(result.getFirst().getIntensityLevel()).isEqualTo("LOW");
         assertThat(result.get(1).getWalkDate()).isEqualTo(LocalDate.of(2026, 10, 3));
         assertThat(result.get(1).getWalkCount()).isEqualTo(1);
         assertThat(result.get(1).getTotalDistanceMeters()).isEqualTo(500);
@@ -315,6 +320,45 @@ class UserPetWalkServiceTest {
                 .hasMessage("Walk distance and average speed must not be negative");
 
         verifyNoInteractions(walkRepository, petRepository);
+    }
+
+    @Test
+    @DisplayName("하루 거리와 활동 시간을 합산해 일일 강도를 다시 산출한다")
+    void recalculatesIntensityFromDailyTotals() {
+        UserPetWalk first = walk(11, LocalDate.of(2026, 10, 2), 3_000, 4, 1_800);
+        UserPetWalk second = walk(12, LocalDate.of(2026, 10, 2), 3_000, 4, 1_800);
+        when(petRepository.findByIdAndDeletedAtIsNull(1)).thenReturn(Optional.of(pet));
+        when(walkRepository.findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
+                1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
+                .thenReturn(List.of(first, second));
+
+        List<PetWalkDailySummaryDTO> result = service.getWalkSummary(1, 2026, 10);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().getWalkCount()).isEqualTo(2);
+        assertThat(result.getFirst().getTotalDistanceMeters()).isEqualTo(6_000);
+        assertThat(result.getFirst().getIntensityLevel()).isEqualTo("GOOD");
+    }
+
+    @Test
+    @DisplayName("견종 체격과 노령 기준에 따라 같은 하루 산책을 다르게 분류한다")
+    void adjustsDailyIntensityForBreedSizeAndAge() {
+        UserPetWalk walk = walk(11, LocalDate.of(2026, 10, 2), 4_000, 4, 3_600);
+        pet.setPetBreed("테스트 견종");
+        pet.setPetBirth(LocalDate.now(ZoneId.of("Asia/Seoul")).minusYears(10).minusMonths(2));
+        DatabaseDogBreedReference.Assessment seniorSmallBreed =
+                new DatabaseDogBreedReference.Assessment(
+                        "테스트 견종", "TOY_SMALL", 10, "SENIOR", 5,
+                        "NOT_ABOVE_REFERENCE_MAX", "TYPICAL");
+        when(dogBreedReference.assess("테스트 견종", 10, 10)).thenReturn(seniorSmallBreed);
+        when(petRepository.findByIdAndDeletedAtIsNull(1)).thenReturn(Optional.of(pet));
+        when(walkRepository.findByPetIdAndWalkDateBetweenOrderByWalkDateAscStartAtAsc(
+                1, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)))
+                .thenReturn(List.of(walk));
+
+        List<PetWalkDailySummaryDTO> result = service.getWalkSummary(1, 2026, 10);
+
+        assertThat(result.getFirst().getIntensityLevel()).isEqualTo("HIGH");
     }
 
     private UserPetWalkCreateDTO request(int distance, int averageSpeed, LocalDateTime startAt,

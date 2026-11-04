@@ -8,7 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** 하루에 수행한 산책들의 거리, 시간, 속도와 예상 칼로리 합계를 반환한다. */
+/** 하루에 수행한 산책의 합계, 예상 칼로리와 일일 부담 강도를 반환한다. */
 @Builder
 @Getter
 @Setter
@@ -21,4 +21,5 @@ public class PetWalkDailySummaryDTO {
     private Long totalDurationSeconds;
     private Double averageSpeedKmh;
     private Integer estimatedCaloriesKcal;
+    private String intensityLevel;
 }
