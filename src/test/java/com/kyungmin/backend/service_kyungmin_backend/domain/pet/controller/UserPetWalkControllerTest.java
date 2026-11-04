@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
+import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.UserPetWalkDetailDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.service.UserPetWalkService;
 
 /** 월 범위의 일별 산책 통계 API 요청 바인딩, JSON 배열과 HTTP 오류 매핑을 검증한다. */
@@ -58,6 +59,21 @@ class UserPetWalkControllerTest {
                 .andExpect(jsonPath("$[0].averageSpeedKmh").value(4.2))
                 .andExpect(jsonPath("$[0].estimatedCaloriesKcal").value(51))
                 .andExpect(jsonPath("$[0].intensityLevel").value("GOOD"));
+    }
+
+    @Test
+    @DisplayName("산책 상세 조회는 레벨과 칼로리를 반환한다")
+    void returnsWalkLevelInWalkDetails() throws Exception {
+        UserPetWalkDetailDTO detail = new UserPetWalkDetailDTO();
+        detail.setWalkId(11);
+        detail.setLevel("GOOD");
+        detail.setEstimatedCaloriesKcal(19);
+        when(service.getWalk(11)).thenReturn(detail);
+
+        mockMvc.perform(get("/api/pet-walks/11"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level").value("GOOD"))
+                .andExpect(jsonPath("$.estimatedCaloriesKcal").value(19));
     }
 
     @Test

@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.service.DatabaseDogBreedReference;
+import com.kyungmin.backend.service_kyungmin_backend.domain.ai.service.WalkMetricsCalculator;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkDailySummaryDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointCreateDTO;
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto.PetWalkPointDTO;
@@ -46,8 +47,6 @@ import lombok.RequiredArgsConstructor;
 @Transactional
 public class UserPetWalkService {
 
-    private static final double TRANSPORT_COST_FACTOR = 2.557;
-    private static final double BODY_WEIGHT_EXPONENT = 0.68;
     private static final double METERS_PER_KILOMETER = 1_000.0;
     private static final double DAILY_REFERENCE_DURATION_MINUTES = 90.0;
     private static final double DAILY_REFERENCE_SPEED_KMH = 6.5;
@@ -90,7 +89,7 @@ public class UserPetWalkService {
         walk.setWalkDate(dto.getWalkDate() != null ? dto.getWalkDate() : dto.getStartAt().toLocalDate());
 
         userPetWalkRepository.save(walk);
-        return userPetWalkMapper.toResponse(walk);
+        return toWalkResponse(walk);
     }
 
     /**
@@ -137,7 +136,7 @@ public class UserPetWalkService {
     @Transactional(readOnly = true)
     public List<UserPetWalkDTO> getWalksByPetId(Integer petId) {
         return userPetWalkRepository.findByPetId(petId).stream()
-                .map(userPetWalkMapper::toResponse)
+                .map(this::toWalkResponse)
                 .collect(Collectors.toList());
     }
 
@@ -147,8 +146,33 @@ public class UserPetWalkService {
             throw new IllegalArgumentException("date is required");
         }
         return userPetWalkRepository.findByPetIdAndWalkDateOrderByStartAtAsc(petId, date.toLocalDate()).stream()
-                .map(userPetWalkMapper::toResponse)
+                .map(this::toWalkResponse)
                 .collect(Collectors.toList());
+    }
+
+    private UserPetWalkDTO toWalkResponse(UserPetWalk walk) {
+        UserPetWalkDTO dto = userPetWalkMapper.toResponse(walk);
+        UserPet pet = walk.getPet();
+        long distanceMeters = validDistanceMeters(walk);
+
+        dto.setEstimatedCaloriesKcal(WalkMetricsCalculator.estimatedCaloriesKcal(
+                pet.getPetWeight(), distanceMeters));
+        dto.setLevel(walkIntensityLevel(walk, distanceMeters));
+        return dto;
+    }
+
+    private String walkIntensityLevel(UserPetWalk walk, long distanceMeters) {
+        UserPet pet = walk.getPet();
+        Integer ageYears = ageYearsAt(pet.getPetBirth(), walk.getWalkDate());
+        DatabaseDogBreedReference.Assessment breedAssessment = dogBreedReference.assess(
+                pet.getPetBreed(), pet.getPetWeight(), ageYears);
+        long durationSeconds = elapsedDurationSeconds(walk);
+        double speedKmh = durationSeconds <= 0
+                ? 0
+                : distanceMeters / METERS_PER_KILOMETER / (durationSeconds / 3_600.0);
+        return WalkMetricsCalculator.intensityLevel(
+                (int) Math.min(Integer.MAX_VALUE, distanceMeters), durationSeconds / 60.0,
+                speedKmh, breedAssessment, ageYears);
     }
 
     /**
@@ -367,15 +391,7 @@ public class UserPetWalkService {
      * @return 반올림한 예상 kcal
      */
     private int calculateCalories(int weightKg, long distanceMeters) {
-        if (distanceMeters <= 0) {
-            return 0;
-        }
-
-        double distanceKm = distanceMeters / METERS_PER_KILOMETER;
-        double estimate = TRANSPORT_COST_FACTOR
-                * Math.pow(weightKg, BODY_WEIGHT_EXPONENT)
-                * distanceKm;
-        return (int) Math.min(Integer.MAX_VALUE, Math.round(estimate));
+        return WalkMetricsCalculator.estimatedCaloriesKcal(weightKg, distanceMeters);
     }
 
     /**
@@ -429,6 +445,7 @@ public class UserPetWalkService {
         long distanceMeters = validDistanceMeters(walk);
         UserPetWalkDetailDTO dto = userPetWalkMapper.toDetailResponse(walk);
         dto.setDistance((int) distanceMeters);
+        dto.setLevel(walkIntensityLevel(walk, distanceMeters));
         dto.setEstimatedCaloriesKcal(estimateCalories(walk.getPet().getPetWeight(), distanceMeters));
         return dto;
     }

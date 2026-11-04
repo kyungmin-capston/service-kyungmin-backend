@@ -13,10 +13,13 @@ import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWa
 public interface UserPetWalkMapper {
 
     @Mapping(target = "petId", source = "pet.id")
+    @Mapping(target = "level", ignore = true)
+    @Mapping(target = "estimatedCaloriesKcal", ignore = true)
     UserPetWalkDTO toResponse(UserPetWalk userPetWalk);
 
     @Mapping(target = "walkId", source = "id")
     @Mapping(target = "petId", source = "pet.id")
+    @Mapping(target = "level", ignore = true)
     @Mapping(target = "estimatedCaloriesKcal", ignore = true)
     UserPetWalkDetailDTO toDetailResponse(UserPetWalk userPetWalk);
 

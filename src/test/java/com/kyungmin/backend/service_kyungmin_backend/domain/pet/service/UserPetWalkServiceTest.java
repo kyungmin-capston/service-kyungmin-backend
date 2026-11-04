@@ -91,6 +91,18 @@ class UserPetWalkServiceTest {
     }
 
     @Test
+    void 단일_산책_목록_응답에_레벨과_예상_칼로리를_포함한다() {
+        UserPetWalk walk = walk(11, LocalDate.of(2026, 10, 2), 1_000, 4, 900);
+        when(walkRepository.findByPetId(1)).thenReturn(List.of(walk));
+
+        var result = service.getWalksByPetId(1);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().getEstimatedCaloriesKcal()).isEqualTo(12);
+        assertThat(result.getFirst().getLevel()).isEqualTo("GOOD");
+    }
+
+    @Test
     @DisplayName("여러 날짜의 산책을 일별로 묶고 개별 반올림 칼로리를 합산한다")
     void aggregatesMultipleWalksByDayAndSumsRoundedIndividualCalories() {
         // Given
@@ -199,6 +211,7 @@ class UserPetWalkServiceTest {
         UserPetWalkDetailDTO result = service.getWalk(11);
 
         assertThat(result.getEstimatedCaloriesKcal()).isEqualTo(12);
+        assertThat(result.getLevel()).isEqualTo("HIGH");
         assertThat(result.getDistance()).isEqualTo(1_000);
         assertThat(result.getAverageSpeed()).isEqualTo(4);
     }

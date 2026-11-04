@@ -114,10 +114,10 @@ class WalkReportServiceTest {
         when(reportRepository.findByWalkId(43)).thenReturn(Optional.empty());
         when(walkMapper.toResponse(walk)).thenReturn(new UserPetWalkDTO(42, 7, 1800, 3,
                 LocalDateTime.of(2026, 10, 14, 10, 0), LocalDateTime.of(2026, 10, 14, 10, 32),
-                LocalDate.of(2026, 10, 14)));
+                LocalDate.of(2026, 10, 14), null, null));
         when(walkMapper.toResponse(secondWalk)).thenReturn(new UserPetWalkDTO(43, 7, 1200, 3,
                 LocalDateTime.of(2026, 10, 14, 17, 0), LocalDateTime.of(2026, 10, 14, 17, 20),
-                LocalDate.of(2026, 10, 14)));
+                LocalDate.of(2026, 10, 14), null, null));
         when(llmClient.complete(eq("report-model"), anyList()))
                 .thenReturn("{\"summary\":\"기분 좋은 하루였어요.\",\"tips\":[\"물을 챙겨 주세요\"]}");
 
@@ -125,8 +125,11 @@ class WalkReportServiceTest {
                 LocalDateTime.of(2026, 10, 14, 0, 0)));
 
         assertThat(response.walks()).hasSize(2);
+        assertThat(response.walks()).extracting("estimatedCaloriesKcal").containsExactly(19, 13);
+        assertThat(response.walks()).extracting("level").containsExactly("GOOD", "GOOD");
         assertThat(response.walkReports()).hasSize(2);
         assertThat(response.walkReports()).extracting("walkId").containsExactly(42, 43);
+        assertThat(response.walkReports()).extracting("estimatedCaloriesKcal").containsExactly(19, 13);
         assertThat(response.walkCount()).isEqualTo(2);
         assertThat(response.totalDistanceMeters()).isEqualTo(3000);
         assertThat(response.totalMinutes()).isEqualTo(52);
@@ -148,6 +151,7 @@ class WalkReportServiceTest {
 
         assertThat(response.getSource()).isEqualTo("AI");
         assertThat(response.getLevel()).isEqualTo("GOOD");
+        assertThat(response.getEstimatedCaloriesKcal()).isEqualTo(19);
         assertThat(response.getPetName()).isEqualTo("초코");
         assertThat(response.getHeadline()).isEqualTo("초코와 기분 좋게 걸었어요");
         assertThat(response.getSummary()).contains("1.8km", "32분", "3.4km/h", "오늘 걸었어요.");

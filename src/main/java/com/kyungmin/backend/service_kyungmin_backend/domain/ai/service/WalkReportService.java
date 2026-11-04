@@ -49,9 +49,6 @@ public class WalkReportService {
 	private static final String DISCLAIMER = "※ 참고용 정보이며 수의사의 진료를 대신하지 않습니다.";
 	// 모델 답변에 포함되면 산책 코멘트 범위를 벗어나거나 의학적 오해를 줄 수 있는 표현입니다.
 	private static final List<String> UNSAFE_TERMS = List.of("kcal", "칼로리", "진단", "질병", "병을");
-	private static final double REFERENCE_WALK_MINUTES = 50.0;
-	private static final double REFERENCE_SPEED_KMH = 5.0;
-	private static final double UNKNOWN_BREED_DISTANCE_METERS = 4_000.0;
 
 	private final UserPetWalkRepository walkRepository;
 	private final WalkAiReportRepository reportRepository;
@@ -151,9 +148,10 @@ public class WalkReportService {
 	}
 
 	public List<UserPetWalkDTO> getDailyWalks(Integer petId, LocalDateTime date) {
-		return loadDailyWalks(petId, date).stream()
-				.map(walkMapper::toResponse)
-				.toList();
+		if (petId == null || date == null) {
+			throw new IllegalArgumentException("petId and date are required");
+		}
+		return userPetWalkService.getWalksByPetIdAndDate(petId, date);
 	}
 
 	/** 하루 산책 목록과 산책별 리포트, 합산된 일일 리포트를 반환합니다. */
@@ -166,10 +164,14 @@ public class WalkReportService {
 			throw new IllegalArgumentException("No walks found for pet and date");
 		}
 
-		List<UserPetWalkDTO> walkDtos = walks.stream().map(walkMapper::toResponse).toList();
 		List<WalkReportResponseDTO> reports = walks.stream()
 				.map(walk -> getOrCreate(new WalkReportRequestDTO(walk.getId())))
 				.toList();
+		List<UserPetWalkDTO> walkDtos = walks.stream().map(walkMapper::toResponse).toList();
+		for (int index = 0; index < walkDtos.size(); index++) {
+			walkDtos.get(index).setEstimatedCaloriesKcal(reports.get(index).getEstimatedCaloriesKcal());
+			walkDtos.get(index).setLevel(reports.get(index).getLevel());
+		}
 		UserPet pet = walks.get(0).getPet();
 		PetWalkDailySummaryDTO dailyMetrics = userPetWalkService.getDailyWalkSummary(
 				request.getPetId(), request.getDate().toLocalDate());
@@ -283,53 +285,8 @@ public class WalkReportService {
 	// 시간·거리·속도 중 가장 높은 상대 부담도를 반영하며, AI나 개인 기록 변화율은 등급을 정하지 않습니다.
 	private String level(int distanceMeters, double elapsedMinutes, double speedKmh,
 			DatabaseDogBreedReference.Assessment breedAssessment, Integer ageYears) {
-		double referenceAdjustment = referenceAdjustment(breedAssessment, ageYears);
-		double durationRatio = elapsedMinutes / (REFERENCE_WALK_MINUTES * referenceAdjustment);
-		double distanceRatio = distanceMeters / (referenceDistanceMeters(breedAssessment) * referenceAdjustment);
-		double speedRatio = speedKmh / (REFERENCE_SPEED_KMH * referenceAdjustment);
-		double effortRatio = Math.max(durationRatio, Math.max(distanceRatio, speedRatio));
-
-		if (effortRatio < 0.25) {
-			return "VERY_LOW";
-		}
-		if (effortRatio < 0.5) {
-			return "LOW";
-		}
-		if (effortRatio >= 1.75) {
-			return "VERY_HIGH";
-		}
-		if (effortRatio >= 1.0) {
-			return "HIGH";
-		}
-		return "GOOD";
-	}
-
-	private double referenceAdjustment(DatabaseDogBreedReference.Assessment breedAssessment, Integer ageYears) {
-		double adjustment = 1.0;
-		if (breedAssessment != null && "HIGHER".equals(breedAssessment.activityNeed())) {
-			adjustment *= 1.25;
-		}
-
-		boolean senior = breedAssessment != null
-				? "SENIOR".equals(breedAssessment.seniorStatus())
-				: ageYears != null && ageYears >= 10;
-		if (senior) {
-			adjustment *= 0.75;
-		}
-		return adjustment;
-	}
-
-	private double referenceDistanceMeters(DatabaseDogBreedReference.Assessment breedAssessment) {
-		if (breedAssessment == null) {
-			return UNKNOWN_BREED_DISTANCE_METERS;
-		}
-		return switch (breedAssessment.sizeGroup()) {
-			case "TOY_SMALL" -> 2_000.0;
-			case "SMALL" -> 3_000.0;
-			case "MEDIUM" -> 4_000.0;
-			case "LARGE" -> 6_000.0;
-			default -> UNKNOWN_BREED_DISTANCE_METERS;
-		};
+		return WalkMetricsCalculator.intensityLevel(
+				distanceMeters, elapsedMinutes, speedKmh, breedAssessment, ageYears);
 	}
 
 	// 값이 있는 facts만 JSON으로 prompt에 넣고, 모델 응답은 파싱·검사한 뒤에만 반환합니다.
@@ -525,7 +482,9 @@ public class WalkReportService {
 			summary = factualSummary;
 		}
 		return new WalkReportResponseDTO(walk.getId(), pet.getId(), pet.getPetName(), headline(facts),
-				summary, tips, facts.level(), report.getSource(), DISCLAIMER);
+				summary, tips, facts.level(),
+				WalkMetricsCalculator.estimatedCaloriesKcal(pet.getPetWeight(), facts.distanceMeters()),
+				report.getSource(), DISCLAIMER);
 	}
 
 	// AI 리포트는 재호출하지 않고, RULE 리포트만 마지막 생성/재시도 시각으로부터 24시간 후 재시도합니다.

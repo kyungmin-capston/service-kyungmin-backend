@@ -40,6 +40,11 @@ public class AiWalkReportController {
     // walkId로 산책 데이터를 찾아 리포트를 생성하거나 저장된 리포트를 반환합니다.
     @PostMapping
     @Operation (summary = "산책 리포트 생성/조회", description = "walkId로 산책 데이터를 찾아 리포트를 생성하거나 저장된 리포트를 반환합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "산책 AI 리포트",
+                    content = @Content(schema = @Schema(implementation = WalkReportResponseDTO.class))),
+            @ApiResponse(responseCode = "400", description = "요청 또는 산책 데이터 오류")
+    })
     public ResponseEntity<?> createOrGet(@Valid @RequestBody WalkReportRequestDTO request) {
         try {
             return ResponseEntity.ok(walkReportService.getOrCreate(request));
@@ -51,6 +56,12 @@ public class AiWalkReportController {
     // 이미 저장된 결과만 조회합니다. 아직 생성 전이면 본문 없는 204 응답을 반환합니다.
     @GetMapping("/{walkId}")
     @Operation (summary = "저장된 산책 리포트 조회", description = "이미 저장된 산책 리포트를 조회합니다. 아직 생성 전이면 204 응답을 반환합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "저장된 산책 AI 리포트",
+                    content = @Content(schema = @Schema(implementation = WalkReportResponseDTO.class))),
+            @ApiResponse(responseCode = "204", description = "저장된 리포트가 없습니다"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청")
+    })
     public ResponseEntity<?> getExisting(@PathVariable Integer walkId) {
         try {
             return walkReportService.findExisting(walkId)
