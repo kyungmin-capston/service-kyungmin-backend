@@ -59,7 +59,9 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
                                                 // 멤버 수
                                                 memberCount(community),
                                                 // 내가 좋아요 눌렀는지
-                                                isLikedByUser(userId)))
+                                                isLikedByUser(userId),
+                                                community.imgURL,
+                                                community.imageCrop))
                                 .from(community)
                                 .where(
                                                 deletedAtIsNull(community),
@@ -242,6 +244,8 @@ public class CommunityQueryRepositoryImpl implements CommunityQueryRepository {
                                                                 "liked"),
 
                                                 community.imgURL,
+
+                                                community.imageCrop.as("imageCrop"),
 
                                                 ExpressionUtils.as(
                                                                 isJoinedByUser(userId),

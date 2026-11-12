@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.dto;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.image.ImageCrop;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -30,4 +31,5 @@ public class CommunityCreateDTO {
     private Integer userId; // 커뮤니티 생성자 ID 시큐리티 들어가면 로그인한 유저의 ID로 설정
 
     private String imageUrl;
+    private ImageCrop imageCrop;
 }

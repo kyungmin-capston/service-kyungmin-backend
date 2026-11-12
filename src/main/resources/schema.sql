@@ -41,6 +41,7 @@ CREATE TABLE
         simple_introduce VARCHAR(50) NOT NULL,
         introduce TEXT NOT NULL,
         imgurl VARCHAR(255),
+        image_crop TEXT,
         created_at TIMESTAMPTZ NOT NULL,
         updated_at TIMESTAMPTZ,
         deleted_at TIMESTAMPTZ,
@@ -141,6 +142,7 @@ CREATE TABLE
         pet_weight INTEGER,
         pet_breed VARCHAR(80),
         pet_image TEXT,
+        pet_image_crop TEXT,
         pet_allergy TEXT,
         created_at TIMESTAMPTZ NOT NULL,
         updated_at TIMESTAMPTZ,
@@ -149,6 +151,8 @@ CREATE TABLE
     );
 
 ALTER TABLE user_pet ADD COLUMN IF NOT EXISTS pet_breed VARCHAR(80);
+ALTER TABLE user_pet ADD COLUMN IF NOT EXISTS pet_image_crop TEXT;
+ALTER TABLE community ADD COLUMN IF NOT EXISTS image_crop TEXT;
 
 CREATE TABLE IF NOT EXISTS dog_breed (
     breed_code VARCHAR(60) PRIMARY KEY,

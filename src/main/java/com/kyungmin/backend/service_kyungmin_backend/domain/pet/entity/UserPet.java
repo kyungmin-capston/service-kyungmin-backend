@@ -4,8 +4,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
+import com.kyungmin.backend.service_kyungmin_backend.domain.image.ImageCrop;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -51,6 +53,10 @@ public class UserPet {
     @Column(name = "pet_image", columnDefinition = "text")
     private String petImage;
 
+    @Convert(converter = ImageCrop.JsonConverter.class)
+    @Column(name = "pet_image_crop", columnDefinition = "text")
+    private ImageCrop petImageCrop;
+
     @Column(name = "pet_allergy", columnDefinition = "text")
     private String petAllergy;
 
@@ -75,4 +81,3 @@ public class UserPet {
         this.updatedAt = LocalDateTime.now();
     }
 }
-

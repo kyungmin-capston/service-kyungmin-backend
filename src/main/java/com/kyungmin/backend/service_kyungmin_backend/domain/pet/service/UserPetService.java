@@ -47,6 +47,7 @@ public class UserPetService {
         pet.setPetName(userPetCreateDTO.getPetName());
         pet.setPetBirth(userPetCreateDTO.getPetBirth());
         pet.setPetImage(userPetCreateDTO.getPetImage());
+        pet.setPetImageCrop(userPetCreateDTO.getPetImageCrop());
         pet.setPetWeight(userPetCreateDTO.getPetWeight());
         pet.setPetBreed(userPetCreateDTO.getPetBreed());
         pet.setPetAllergy(userPetCreateDTO.getPetAllergy());
@@ -62,6 +63,7 @@ public class UserPetService {
         pet.setPetName(userPetUpdateDto.getPetName());
         pet.setPetBirth(userPetUpdateDto.getPetBirth());
         pet.setPetImage(userPetUpdateDto.getPetImage());
+        pet.setPetImageCrop(userPetUpdateDto.getPetImageCrop());
         pet.setPetWeight(userPetUpdateDto.getPetWeight());
         pet.setPetBreed(userPetUpdateDto.getPetBreed());
         pet.setPetAllergy(userPetUpdateDto.getPetAllergy());

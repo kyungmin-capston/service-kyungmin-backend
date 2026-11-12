@@ -2,6 +2,7 @@ package com.kyungmin.backend.service_kyungmin_backend.domain.pet.dto;
 
 import java.time.LocalDate;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.image.ImageCrop;
 
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -21,5 +22,6 @@ public class UserPetUpdateDTO {
     @Size(max = 80, message = "petBreed은 80자 이하여야 합니다.")
     private String petBreed;
     private String petImage;
+    private ImageCrop petImageCrop;
     private String petAllergy;
 }

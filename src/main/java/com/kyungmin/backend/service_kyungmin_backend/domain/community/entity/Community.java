@@ -5,8 +5,10 @@ import java.time.LocalDateTime;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.Region;
 import com.kyungmin.backend.service_kyungmin_backend.domain.region.entity.RegionDetail;
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
+import com.kyungmin.backend.service_kyungmin_backend.domain.image.ImageCrop;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -51,6 +53,10 @@ public class Community {
     @Column(name = "imgURL")
     private String imgURL;
 
+    @Convert(converter = ImageCrop.JsonConverter.class)
+    @Column(name = "image_crop", columnDefinition = "text")
+    private ImageCrop imageCrop;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "community_creator_id")
     private User creator;
@@ -76,4 +82,3 @@ public class Community {
         this.updatedAt = LocalDateTime.now();
     }
 }
-

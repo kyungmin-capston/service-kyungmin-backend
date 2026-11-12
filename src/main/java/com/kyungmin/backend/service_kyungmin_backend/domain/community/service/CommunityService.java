@@ -96,6 +96,7 @@ public class CommunityService {
                 if (request.getImageUrl() != null && !request.getImageUrl().isBlank()) {
                         community.setImgURL(request.getImageUrl().trim());
                 }
+                community.setImageCrop(request.getImageCrop());
                 community.setCreator(findUser(request.getUserId()));
                 communityRepository.save(community);
                 addCreatorAsAdminMember(community);
@@ -118,6 +119,7 @@ public class CommunityService {
                         String trimmed = request.getImageUrl().trim();
                         community.setImgURL(trimmed.isEmpty() ? null : trimmed);
                 }
+                community.setImageCrop(request.getImageCrop());
                 communityRepository.save(community);
                 return communityMapper.toResponse(community);
         }

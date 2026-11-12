@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.dto;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.image.ImageCrop;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -21,4 +22,5 @@ public class CommunityDTO {
     private Long memberCount; //멤버 수
     private boolean liked; // 현재 사용자가 좋아요를 눌렀는지 여부
     private String imageUrl; // S3 objectKey 또는 URL
+    private ImageCrop imageCrop;
 }

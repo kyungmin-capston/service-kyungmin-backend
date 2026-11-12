@@ -5,6 +5,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import com.kyungmin.backend.service_kyungmin_backend.domain.image.ImageCrop;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,4 +21,6 @@ public class CommunitySearchDTO {
     private Long likeCount;
     private Long memberCount;
     private Boolean liked;
+    private String imageUrl;
+    private ImageCrop imageCrop;
 }
