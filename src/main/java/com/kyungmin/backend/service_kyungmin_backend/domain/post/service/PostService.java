@@ -123,6 +123,8 @@ public class PostService {
         var resolved = s3StorageService.resolveImageUrls(PostImageStorageUtil.parse(dto.getImage()));
         dto.setImages(resolved);
         dto.setImage(resolved.isEmpty() ? null : resolved.get(0));
+        dto.setCommunityName(post.getCommunity().getCommunityName());
+        dto.setAuthorNickname(post.getUser().getUserNickname());
         dto.setLikeCount(postReactionRepository.countByPostIdAndType(post.getId(), PostReactionType.LIKE));
         dto.setDislikeCount(postReactionRepository.countByPostIdAndType(post.getId(), PostReactionType.DISLIKE));
         if (userId != null) {

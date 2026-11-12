@@ -21,6 +21,8 @@ public class PostDTO {
     private Integer categoryId;
     private Integer communityId;
     private Integer userId;
+    private String communityName;
+    private String authorNickname;
     private String title;
     private String content;
     /** 첫 번째 이미지 URL (하위 호환). {@link #images} 사용 권장 */
