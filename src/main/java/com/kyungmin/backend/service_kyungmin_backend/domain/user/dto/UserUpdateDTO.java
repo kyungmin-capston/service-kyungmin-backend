@@ -16,6 +16,7 @@ public class UserUpdateDTO {
     @ValidPassword
     private String userPassword;
     private String userNickname;
+    private String profileImage;
     @Size(max = 20, message = "region은 20자 이하여야 합니다.")
     private String region;
     @Size(max = 20, message = "regionDetail은 20자 이하여야 합니다.")

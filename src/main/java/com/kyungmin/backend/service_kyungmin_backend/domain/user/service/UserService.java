@@ -136,6 +136,10 @@ public class UserService {
             user.setUserNickname(nickname);
         }
 
+        if (updateDTO.getProfileImage() != null) {
+            user.setProfileImage(updateDTO.getProfileImage());
+        }
+
         if (updateDTO.getRegion() != null) {
             user.setRegion(updateDTO.getRegion());
         }

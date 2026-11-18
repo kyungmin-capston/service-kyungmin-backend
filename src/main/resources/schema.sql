@@ -25,6 +25,7 @@ CREATE TABLE
         user_name TEXT NOT NULL,
         user_password TEXT NOT NULL,
         user_nickname TEXT NOT NULL,
+        profile_image TEXT,
         user_email TEXT,
         user_permission TEXT NOT NULL,
         region VARCHAR(20),
@@ -33,6 +34,8 @@ CREATE TABLE
         updated_at TIMESTAMPTZ,
         deleted_at TIMESTAMPTZ
     );
+
+ALTER TABLE "user" ADD COLUMN IF NOT EXISTS profile_image TEXT;
 
 CREATE TABLE
     IF NOT EXISTS community (

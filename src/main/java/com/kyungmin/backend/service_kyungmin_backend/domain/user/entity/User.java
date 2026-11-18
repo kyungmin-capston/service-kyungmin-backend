@@ -35,6 +35,9 @@ public class User {
     @Column(name = "user_nickname", nullable = false, columnDefinition = "text")
     private String userNickname;
 
+    @Column(name = "profile_image", columnDefinition = "text")
+    private String profileImage;
+
     @Column(name = "user_email", columnDefinition = "text")
     private String userEmail;
 

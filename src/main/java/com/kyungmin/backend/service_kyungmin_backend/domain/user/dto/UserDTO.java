@@ -15,6 +15,7 @@ public class UserDTO {
     private Integer id;
     private String userName;
     private String userNickname;
+    private String profileImage;
     private String userEmail;
     private String userPermission;
     private String region;
