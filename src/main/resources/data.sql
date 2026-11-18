@@ -534,5 +534,10 @@ VALUES
     ('caucasian-shepherd', '코카시안 셰퍼드', 'caucasian shepherd|caucasian ovcharka|코카시안셰퍼드', 'GIANT', 7, 90, 'TYPICAL'),
     ('kangal', '캉갈', 'kangal|캉갈셰퍼드', 'GIANT', 7, 66, 'TYPICAL'),
     ('black-russian-terrier', '블랙 러시안 테리어', 'black russian terrier|블랙러시안테리어', 'GIANT', 7, 60, 'TYPICAL'),
-    ('scottish-deerhound', '스코티시 디어하운드', 'scottish deerhound|스코티시디어하운드', 'GIANT', 7, 50, 'TYPICAL')
+    ('scottish-deerhound', '스코티시 디어하운드', 'scottish deerhound|스코티시디어하운드', 'GIANT', 7, 50, 'TYPICAL'),
+    ('korean-jindo', '진돗개', 'korean jindo|jindo|진도개|진돗개', 'MEDIUM', 9, 23, 'HIGHER'),
+    ('pungsan-dog', '풍산개', 'pungsan dog|poongsan|풍산개', 'LARGE', 8, 35, 'TYPICAL'),
+    ('sapsali', '삽살개', 'sapsali|sapsaree|삽살이|삽살개', 'MEDIUM', 9, 30, 'TYPICAL'),
+    ('donggyeongi', '동경이', 'donggyeongi|donggyeong|동경견|경주개|동경이', 'MEDIUM', 9, 20, 'TYPICAL'),
+    ('jeju-dog', '제주개', 'jeju dog|jeju native dog|제주견|제주개', 'MEDIUM', 9, 20, 'TYPICAL')
 ON CONFLICT (breed_code) DO NOTHING;
