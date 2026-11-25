@@ -170,6 +170,18 @@ public class CommunityService {
                                 .map(communityMember -> communityMapper.toResponse(communityMember.getCommunity()));
         }
 
+        // 유저가 좋아요한 커뮤니티 목록
+        public Page<CommunityDTO> getLikedCommunitiesByUser(Integer userId, int page, int size) {
+                PageRequest pageRequest = pageRequest(page, size);
+                return communityLikeRepository
+                                .findByUser_IdAndCommunity_DeletedAtIsNullOrderByCreatedAtDesc(userId, pageRequest)
+                                .map(communityLike -> {
+                                        CommunityDTO dto = communityMapper.toResponse(communityLike.getCommunity());
+                                        dto.setLiked(true);
+                                        return dto;
+                                });
+        }
+
         // 커뮤니티 검색
         public Page<CommunityDTO> searchCommunities(Integer userId, Integer regionId, Integer regionDetailId,
                         String keyword, SortTypeEnum sortType, int page, int size) {

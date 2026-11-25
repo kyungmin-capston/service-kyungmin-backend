@@ -76,6 +76,16 @@ public class CommunityController {
         return communityService.getCommunitiesByUser(userId, page, size);
     }
 
+    // 내가 좋아요한 커뮤니티 목록 조회
+    @GetMapping("/liked")
+    @Operation(summary = "내가 좋아요한 커뮤니티 목록 조회", description = "내가 좋아요한 커뮤니티 목록을 조회합니다.")
+    public Page<CommunityDTO> getLikedCommunities(
+            @Parameter(description = "유저 ID", example = "1") @RequestParam("userId") Integer userId,
+            @Parameter(description = "페이지 번호", example = "0") @RequestParam(name = "page", defaultValue = "0") int page,
+            @Parameter(description = "페이지 크기", example = "10") @RequestParam(name = "size", defaultValue = "10") int size) {
+        return communityService.getLikedCommunitiesByUser(userId, page, size);
+    }
+
     // 커뮤니티 검색
     @GetMapping("/search/advanced")
     @Operation(summary = "커뮤니티 검색", description = "지역, 키워드, 정렬 기준에 따라 커뮤니티를 검색합니다.")
