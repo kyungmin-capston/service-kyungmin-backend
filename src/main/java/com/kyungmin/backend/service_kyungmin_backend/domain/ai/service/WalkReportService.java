@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StreamUtils;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -145,6 +146,16 @@ public class WalkReportService {
 		}
 		UserPetWalk walk = report.get().getWalk();
 		return Optional.of(toResponse(report.get(), walk, buildFacts(walk)));
+	}
+
+	/** 특정 펫의 최신 저장 리포트를 조회하며, 없으면 생성을 시도하지 않습니다. */
+	@Transactional(readOnly = true)
+	public Optional<WalkReportResponseDTO> findLatestExistingForPet(Integer petId) {
+		return reportRepository.findFirstByWalk_Pet_IdOrderByWalk_StartAtDesc(petId)
+				.map(report -> {
+					UserPetWalk walk = report.getWalk();
+					return toResponse(report, walk, buildFacts(walk));
+				});
 	}
 
 	public List<UserPetWalkDTO> getDailyWalks(Integer petId, LocalDateTime date) {

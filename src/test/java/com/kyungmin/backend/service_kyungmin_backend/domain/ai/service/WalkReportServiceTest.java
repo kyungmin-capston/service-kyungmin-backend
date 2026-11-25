@@ -140,6 +140,24 @@ class WalkReportServiceTest {
         assertThat(response.summary()).contains("3.0km", "52분", "2회", "기분 좋은 하루였어요.");
     }
 
+    @Test
+    void 펫의_최신_저장_리포트를_생성없이_조회한다() {
+        WalkAiReport report = savedReport(walk,
+                new WalkReportService.ReportContent("headline", "1.8km 산책 요약", List.of("물을 챙겨 주세요")),
+                "GOOD", "AI");
+        when(reportRepository.findFirstByWalk_Pet_IdOrderByWalk_StartAtDesc(7))
+                .thenReturn(Optional.of(report));
+
+        var response = service.findLatestExistingForPet(7);
+
+        assertThat(response).isPresent();
+        assertThat(response.get().getWalkId()).isEqualTo(42);
+        assertThat(response.get().getSummary()).contains("1.8km");
+        assertThat(response.get().getTips()).contains("물을 챙겨 주세요");
+        assertThat(response.get().getSource()).isEqualTo("AI");
+        verify(llmClient, never()).complete(anyString(), anyList());
+    }
+
         // 산책 수치 facts를 확인하고, 생성 출처와 모델명까지 저장 경계에 전달되는지 검증합니다.
     @Test
     void facts를_계산해_AI_리포트를_저장한다() {

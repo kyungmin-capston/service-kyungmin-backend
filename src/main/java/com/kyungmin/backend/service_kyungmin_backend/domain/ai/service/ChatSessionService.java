@@ -122,6 +122,13 @@ public class ChatSessionService {
         return petContextBuilder.build(session.getPet());
     }
 
+    // 산책 리포트를 조회할 때 사용할, 본인 세션에 연결된 펫 ID를 반환합니다.
+    @Transactional(readOnly = true)
+    public Integer getSessionPetId(Integer sessionId, Integer userId) {
+        ChatSession session = getMySession(sessionId, userId);
+        return session.getPet() == null ? null : session.getPet().getId();
+    }
+
     // LLM에 넘길 최근 대화 기록 조회 (HealthChatService에서 사용)
     // - 프론트가 보낸 기록이 아니라 DB 기록을 쓰므로, 사용자가 기록을 조작해 가드레일을 우회할 수 없습니다.
     // - 정상 답변(HEALTH) 턴만 넣고 차단·오류 턴은 뺍니다. 그래야 차단된 질문이 다음 질문에 섞여 들어가지 않습니다.
