@@ -1,5 +1,7 @@
 package com.kyungmin.backend.service_kyungmin_backend.config;
 
+import java.util.stream.Stream;
+
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
@@ -18,8 +20,14 @@ public class CorsConfig implements WebMvcConfigurer {
 
 	@Override
 	public void addCorsMappings(@NonNull CorsRegistry registry) {
+		String[] origins = Stream.concat(
+				corsProperties.getAllowedOrigins().stream(),
+				corsProperties.getAppOrigins().stream())
+				.distinct()
+				.toArray(String[]::new);
+
 		registry.addMapping("/api/**")
-				.allowedOrigins(corsProperties.getAllowedOrigins().toArray(String[]::new))
+				.allowedOrigins(origins)
 				.allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 				.allowedHeaders("*")
 				.allowCredentials(true);
