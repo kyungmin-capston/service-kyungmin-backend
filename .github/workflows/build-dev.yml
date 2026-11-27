@@ -1,29 +1,35 @@
 name: BUILD - DEPLOY - dev
 
+# 배포 구조 (연구실 OpenStack)
+#   build  : GitHub 호스티드 러너에서 jar -> Docker 이미지 빌드 후 artifact로 넘긴다 (CI VM은 1 vCPU라 빌드는 여기서)
+#   deploy : CI VM(10.10.0.176)의 self-hosted 러너가 이미지를 내부망으로 backend VM에 docker load 하고
+#            deploy/deploy.sh로 blue-green 교체한다. 외부 트래픽은 CI VM의 Cloudflare Tunnel이 backend VM nginx:80으로 넘긴다.
+# 서버는 학내망(10.x)에만 있어서 GitHub 호스티드 러너는 접근할 수 없다. 그래서 deploy만 self-hosted 러너에서 돈다.
+
 on:
   push:
     branches:
       - dev
+  workflow_dispatch:
 
 env:
-  AWS_REGION: ap-northeast-2
-  APP_SERVICE: backend           # module-terrashell service_name (= ECR 리포지토리 이름, 호스트 컨테이너 이름)
-  APP_ENVIRONMENT: dev
+  APP_SERVICE: backend           # 컨테이너 이름 prefix, /opt/app/<service>, nginx conf 이름
+  DEPLOY_HOST: kyungmin-backend  # CI VM ~/.ssh/config의 Host 별칭 (10.10.0.165)
   BLUE_PORT: 8081
   GREEN_PORT: 8082
   CONTAINER_PORT: 8080
   HEALTH_PATH: /actuator/health
-  SERVER_NAME: api.petcare.p-e.kr
-  LOCATION_PATH: /
 
 concurrency:
   group: deploy-backend-dev
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Build image & blue-green deploy to EC2
+  build:
+    name: Build image
     runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.build-image.outputs.image }}
 
     steps:
       - name: Check out code
@@ -47,90 +53,67 @@ jobs:
           chmod +x gradlew
           ./gradlew bootJar -x test
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      # ECR lifecycle policy는 v* 태그만 개수 제한을 걸기 때문에, dev 이미지는 커밋마다 새 태그를 쌓지 않고
-      # "dev" 태그 하나를 덮어쓴다(밀려난 이전 이미지는 untagged가 되어 7일 뒤 자동 만료).
-      # 배포는 태그가 아니라 digest로 해서 정확히 이번 빌드 이미지가 올라가도록 한다.
-      - name: Build & push image
+      # 레지스트리 없이 이미지 tar를 artifact로 넘긴다. 커밋마다 태그를 달고, app 라벨로 서버에서 오래된 이미지를 정리한다.
+      - name: Build image
         id: build-image
-        env:
-          REPO: ${{ steps.login-ecr.outputs.registry }}/${{ env.APP_SERVICE }}
         run: |
+          IMAGE="${APP_SERVICE}:${GITHUB_SHA::7}"
           docker build -f docker/Dockerfile \
+            --label app=${APP_SERVICE} \
             --label org.opencontainers.image.revision=$GITHUB_SHA \
-            -t $REPO:$APP_ENVIRONMENT .
-          docker push $REPO:$APP_ENVIRONMENT
-          echo "image=$(docker inspect --format '{{index .RepoDigests 0}}' $REPO:$APP_ENVIRONMENT)" >> $GITHUB_OUTPUT
+            -t "$IMAGE" .
+          docker save "$IMAGE" | gzip > image.tar.gz
+          echo "image=$IMAGE" >> $GITHUB_OUTPUT
 
-      - name: Deploy via SSM (blue-green)
+      - name: Upload image
+        uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: image.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  deploy:
+    name: Blue-green deploy to OpenStack VM
+    needs: build
+    runs-on: [self-hosted, kyungmin-ci]
+
+    steps:
+      - name: Check out deploy script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: deploy
+
+      - name: Download image
+        uses: actions/download-artifact@v4
+        with:
+          name: image
+
+      - name: Load image on host
+        run: ssh "$DEPLOY_HOST" "sudo docker load" < image.tar.gz
+
+      # 호스트 컨테이너에 --env-file로 넘길 런타임 설정 (DB, S3, CORS 등). KEY=VALUE 한 줄씩.
+      - name: Write runtime env on host
         env:
-          HOST_INSTANCE_ID: ${{ vars.HOST_INSTANCE_ID }}
-          IMAGE: ${{ steps.build-image.outputs.image }}
-          # 호스트 컨테이너에 --env-file로 넘길 런타임 설정 (DB, S3 등). KEY=VALUE 한 줄씩.
           BACKEND_ENV: ${{ secrets.BACKEND_ENV }}
         run: |
           if [ -z "$BACKEND_ENV" ]; then
             echo "::error::BACKEND_ENV secret이 비어 있습니다"
             exit 1
           fi
+          printf '%s\n' "$BACKEND_ENV" | tr -d '\r' | ssh "$DEPLOY_HOST" \
+            "sudo install -d -m 700 /opt/app/${APP_SERVICE} && sudo sh -c 'umask 077; cat > /opt/app/${APP_SERVICE}/.env'"
 
-          APP_DIR="/opt/app/${APP_SERVICE}"
-          # 특수문자/따옴표 문제 없이 넘기기 위해 base64로 감싼다 (CRLF는 제거)
-          ENV_B64=$(printf '%s\n' "$BACKEND_ENV" | tr -d '\r' | base64 -w0)
-          echo "::add-mask::$ENV_B64"
+      - name: Deploy (blue-green)
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+        run: |
+          ssh "$DEPLOY_HOST" "sudo bash -s -- $APP_SERVICE $IMAGE $BLUE_PORT $GREEN_PORT $CONTAINER_PORT $HEALTH_PATH" \
+            < deploy/deploy.sh
 
-          # 호스트에서 실행될 명령: 시크릿을 .env로 풀어쓴 뒤 deploy.sh 호출
-          jq -n \
-            --arg app_dir "$APP_DIR" \
-            --arg env_b64 "$ENV_B64" \
-            --arg deploy "/opt/app/deploy.sh $APP_SERVICE $IMAGE $BLUE_PORT $GREEN_PORT $CONTAINER_PORT $HEALTH_PATH $SERVER_NAME $LOCATION_PATH" \
-            '{commands: [
-              "set -eu",
-              "mkdir -p \($app_dir)",
-              "umask 077",
-              "echo \($env_b64) | base64 -d > \($app_dir)/.env",
-              $deploy
-            ]}' > ssm-params.json
-
-          COMMAND_ID=$(aws ssm send-command \
-            --instance-ids "$HOST_INSTANCE_ID" \
-            --document-name "AWS-RunShellScript" \
-            --parameters file://ssm-params.json \
-            --timeout-seconds 600 \
-            --comment "deploy ${APP_SERVICE} ${APP_ENVIRONMENT} ${GITHUB_SHA::7}" \
-            --query "Command.CommandId" --output text)
-          echo "SSM command: $COMMAND_ID"
-
-          # send-command는 비동기라 끝날 때까지 직접 폴링 (aws ssm wait는 100초에서 끊김)
-          for i in $(seq 1 120); do
-            STATUS=$(aws ssm get-command-invocation \
-              --command-id "$COMMAND_ID" --instance-id "$HOST_INSTANCE_ID" \
-              --query Status --output text 2>/dev/null || echo Pending)
-            case "$STATUS" in
-              Pending|InProgress|Delayed) sleep 5 ;;
-              *) break ;;
-            esac
-          done
-
-          echo "---------- host stdout ----------"
-          aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$HOST_INSTANCE_ID" \
-            --query StandardOutputContent --output text
-          echo "---------- host stderr ----------"
-          aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$HOST_INSTANCE_ID" \
-            --query StandardErrorContent --output text
-
-          echo "status: $STATUS"
-          [ "$STATUS" = "Success" ]
+      - name: Clean up workspace
+        if: always()
+        run: rm -f image.tar.gz
 
   notify:
     name: Discord notify
