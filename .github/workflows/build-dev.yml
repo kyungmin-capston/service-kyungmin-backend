@@ -1,10 +1,13 @@
 name: BUILD - DEPLOY - dev
 
 # 배포 구조 (연구실 OpenStack)
-#   build  : GitHub 호스티드 러너에서 jar -> Docker 이미지 빌드 후 artifact로 넘긴다 (CI VM은 1 vCPU라 빌드는 여기서)
-#   deploy : CI VM(10.10.0.176)의 self-hosted 러너가 이미지를 내부망으로 backend VM에 docker load 하고
+#   build  : GitHub 호스티드 러너에서 jar -> Docker 이미지 빌드 후 GHCR(ghcr.io)에 push
+#   deploy : CI VM(10.10.0.176)의 self-hosted 러너가 내부망 SSH로 backend VM에 접속해 GHCR에서 이미지를 pull 하고
 #            deploy/deploy.sh로 blue-green 교체한다. 외부 트래픽은 CI VM의 Cloudflare Tunnel이 backend VM nginx:80으로 넘긴다.
 # 서버는 학내망(10.x)에만 있어서 GitHub 호스티드 러너는 접근할 수 없다. 그래서 deploy만 self-hosted 러너에서 돈다.
+#
+# 이미지는 레이어 단위로 캐시된다(빌드: GitHub Actions 캐시, 서버: 로컬 Docker). 라이브러리 레이어는 재사용되고
+# 매 배포마다 새로 받는 건 바뀐 코드 레이어뿐이다. (artifact 방식은 학내망에서 150MB를 매번 받아 5분씩 걸렸다)
 
 on:
   push:
@@ -26,10 +29,13 @@ concurrency:
 
 jobs:
   build:
-    name: Build image
+    name: Build & push image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     outputs:
-      image: ${{ steps.build-image.outputs.image }}
+      image: ${{ steps.image-name.outputs.image }}
 
     steps:
       - name: Check out code
@@ -53,30 +59,52 @@ jobs:
           chmod +x gradlew
           ./gradlew bootJar -x test
 
-      # 레지스트리 없이 이미지 tar를 artifact로 넘긴다. 커밋마다 태그를 달고, app 라벨로 서버에서 오래된 이미지를 정리한다.
-      - name: Build image
-        id: build-image
-        run: |
-          IMAGE="${APP_SERVICE}:${GITHUB_SHA::7}"
-          docker build -f docker/Dockerfile \
-            --label app=${APP_SERVICE} \
-            --label org.opencontainers.image.revision=$GITHUB_SHA \
-            -t "$IMAGE" .
-          docker save "$IMAGE" | gzip > image.tar.gz
-          echo "image=$IMAGE" >> $GITHUB_OUTPUT
+      - name: Set image name
+        id: image-name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
 
-      - name: Upload image
-        uses: actions/upload-artifact@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
         with:
-          name: image
-          path: image.tar.gz
-          retention-days: 1
-          compression-level: 0
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # app 라벨은 서버의 deploy.sh가 오래된 이미지를 정리할 때 쓴다
+      - name: Build & push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          provenance: false
+          tags: ${{ steps.image-name.outputs.image }}
+          labels: |
+            app=${{ env.APP_SERVICE }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ env.APP_SERVICE }}
+          cache-to: type=gha,mode=max,scope=${{ env.APP_SERVICE }}
+
+      # GHCR 저장 용량 관리: 최근 5개 버전만 남긴다 (정리 실패가 배포를 막지 않도록 continue-on-error)
+      - name: Delete old image versions
+        uses: actions/delete-package-versions@v5
+        continue-on-error: true
+        with:
+          package-name: ${{ github.event.repository.name }}
+          package-type: container
+          min-versions-to-keep: 5
 
   deploy:
     name: Blue-green deploy to OpenStack VM
     needs: build
     runs-on: [self-hosted, kyungmin-ci]
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - name: Check out deploy script
@@ -84,13 +112,16 @@ jobs:
         with:
           sparse-checkout: deploy
 
-      - name: Download image
-        uses: actions/download-artifact@v4
-        with:
-          name: image
-
-      - name: Load image on host
-        run: ssh "$DEPLOY_HOST" "sudo docker load" < image.tar.gz
+      # 이 job의 GITHUB_TOKEN(packages: read)으로 잠깐 로그인해서 pull 하고 바로 로그아웃한다 (서버에 자격증명을 남기지 않음)
+      - name: Pull image on host
+        env:
+          IMAGE: ${{ needs.build.outputs.image }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | ssh "$DEPLOY_HOST" \
+            "sudo docker login ghcr.io -u $REGISTRY_USER --password-stdin >/dev/null \
+              && sudo docker pull -q $IMAGE; status=\$?; sudo docker logout ghcr.io >/dev/null; exit \$status"
 
       # 호스트 컨테이너에 --env-file로 넘길 런타임 설정 (DB, S3, CORS 등). KEY=VALUE 한 줄씩.
       - name: Write runtime env on host
@@ -110,10 +141,6 @@ jobs:
         run: |
           ssh "$DEPLOY_HOST" "sudo bash -s -- $APP_SERVICE $IMAGE $BLUE_PORT $GREEN_PORT $CONTAINER_PORT $HEALTH_PATH" \
             < deploy/deploy.sh
-
-      - name: Clean up workspace
-        if: always()
-        run: rm -f image.tar.gz
 
   notify:
     name: Discord notify
