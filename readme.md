@@ -1,5 +1,178 @@
 - Java Version 21 사용
 
+# 운영 환경 (서버 · 배포 · DB 접속)
+
+> 비밀번호, 키 같은 비밀값은 이 문서에 적지 않는다. 값은 GitHub Secrets 또는 서버 안의 파일에서 확인한다.
+
+## 구성
+
+연구실 OpenStack VM 4대 위에서 돌아간다. 외부 접속은 CI VM에 설치된 Cloudflare Tunnel이 받아서 내부망으로 넘긴다.
+
+```
+사용자 ──https──> Cloudflare ──Tunnel──> CI VM ──내부망──> frontend VM / backend VM ──> DB VM
+```
+
+| 주소 | 연결 대상 |
+|---|---|
+| https://www.kyungmincapston.shop | frontend VM nginx:80 → 프론트 컨테이너 |
+| https://api.kyungmincapston.shop | backend VM nginx:80 → 백엔드 컨테이너 |
+| ssh.kyungmincapston.shop | CI VM SSH (학교 밖에서 서버 접속용) |
+
+| VM | 내부 IP | 역할 |
+|---|---|---|
+| kyungmin-ci | 10.10.0.176 (Floating 10.1.24.196) | Cloudflare Tunnel, GitHub Actions self-hosted runner(`kyungmin-ci`) |
+| kyungmin-frontend | 10.10.0.112 | 프론트 컨테이너 (blue/green) |
+| kyungmin-backend | 10.10.0.165 | 백엔드 컨테이너 (blue/green) |
+| kyungmin-db | 10.10.1.210 | PostgreSQL 16 (5432), 이미지 저장소 SeaweedFS (S3 호환, 9000) |
+
+- 모든 VM은 Ubuntu 24.04, 로그인 사용자는 `ubuntu`.
+- 10.x 주소는 학내망 주소라 학교 밖에서는 직접 닿지 않는다. 학교 밖에서는 아래 SSH 설정(Cloudflare 경유)을 쓴다.
+- 도메인·Tunnel 설정은 Cloudflare 대시보드 → Zero Trust → Networks → Tunnels → `kyungmin-ci`에서 관리한다.
+
+## 서버 접속 준비 (처음 한 번, Windows)
+
+1. 팀에 공유된 키 파일 `pet-care.pem`을 받는다. **절대 커밋하지 않는다.**
+2. PowerShell에서 cloudflared 설치, 키 복사, 권한 제한:
+
+   ```powershell
+   winget install --id Cloudflare.cloudflared
+   New-Item -ItemType Directory -Force "$HOME\.ssh"
+   Copy-Item "<받은 경로>\pet-care.pem" "$HOME\.ssh\pet-care.pem"
+   icacls "$HOME\.ssh\pet-care.pem" /inheritance:r
+   icacls "$HOME\.ssh\pet-care.pem" /grant:r "$($env:USERNAME):(R)"
+   ```
+
+3. `$HOME\.ssh\config` 파일에 아래를 넣는다.
+
+   ```
+   Host pet-ci
+       HostName ssh.kyungmincapston.shop
+       User ubuntu
+       IdentityFile ~/.ssh/pet-care.pem
+       ProxyCommand "C:/Program Files (x86)/cloudflared/cloudflared.exe" access ssh --hostname %h
+
+   Host pet-front
+       HostName 10.10.0.112
+       User ubuntu
+       IdentityFile ~/.ssh/pet-care.pem
+       ProxyJump pet-ci
+
+   Host pet-back
+       HostName 10.10.0.165
+       User ubuntu
+       IdentityFile ~/.ssh/pet-care.pem
+       ProxyJump pet-ci
+
+   Host pet-db
+       HostName 10.10.1.210
+       User ubuntu
+       IdentityFile ~/.ssh/pet-care.pem
+       ProxyJump pet-ci
+   ```
+
+4. 접속 테스트: `ssh pet-ci`, `ssh pet-front`, `ssh pet-back`, `ssh pet-db`
+
+- macOS/Linux는 `brew install cloudflared` 후 ProxyCommand를 `cloudflared access ssh --hostname %h`로, 키 권한은 `chmod 600`으로 한다.
+- 학내망에서는 Cloudflare 없이 `ssh -i pet-care.pem ubuntu@10.1.24.196`으로도 CI VM에 들어갈 수 있다.
+
+## DB 접속 (DBeaver)
+
+DB는 내부망에만 있으므로 SSH 터널로 내 PC 포트를 DB VM에 연결한 뒤 `localhost`로 접속한다.
+
+1. PowerShell 창 하나에서 터널을 열고 **DB를 쓰는 동안 켜 둔다** (아무것도 안 나오는 게 정상).
+
+   ```powershell
+   ssh -N -L 15432:localhost:5432 pet-db
+   ```
+
+2. DBeaver → 새 연결 → PostgreSQL
+
+   | 항목 | 값 |
+   |---|---|
+   | Host | `localhost` |
+   | Port | `15432` |
+   | Database | `kyungmin` |
+   | Username | `kyungmin` |
+   | Password | `BACKEND_ENV` secret의 `SPRING_DATASOURCE_PASSWORD` 값 (팀장에게 문의) |
+
+- DBeaver의 SSH 탭은 쓰지 않는다 (Cloudflare 경유 SSH를 지원하지 않음). 1번 터널이 그 역할을 한다.
+- `Connection refused` → 터널 창이 꺼졌다. `Address already in use` → 15432 대신 다른 포트를 쓴다.
+- DB 접속 허용(pg_hba)은 backend VM(10.10.0.165)과 DB VM 내부(localhost)만 열려 있다. 그래서 터널은 반드시 `pet-db`의 `localhost:5432`로 연다.
+- 운영 DB다. 데이터 수정·삭제는 팀과 먼저 공유한다.
+
+## 배포 (GitHub Actions)
+
+**`dev` 브랜치에 push(또는 PR merge)하면 자동 배포된다.** 백엔드·프론트 각각 약 2~3분.
+
+```
+build  (GitHub 호스티드 러너) : jar/vite 빌드 → Docker 이미지 → GHCR(ghcr.io)에 push
+deploy (CI VM의 self-hosted 러너): 내부망 SSH로 대상 VM 접속 → 이미지 pull → deploy/deploy.sh 로 blue-green 교체
+```
+
+- 수동 실행: GitHub → Actions → `BUILD - DEPLOY - dev` → **Run workflow**
+- blue-green 방식이라 새 컨테이너가 헬스체크(`/actuator/health`, 최대 2분)를 통과해야 트래픽이 넘어간다. **실패하면 새 컨테이너만 지우고 기존 버전이 그대로 서비스된다.** 실패 원인은 Actions 로그의 `Deploy (blue-green)` 단계에 컨테이너 로그로 찍힌다.
+- 워크플로: [.github/workflows/build-dev.yml](.github/workflows/build-dev.yml), 배포 스크립트: [deploy/deploy.sh](deploy/deploy.sh)
+
+### GitHub Secrets
+
+| 이름 | 리포지토리 | 내용 |
+|---|---|---|
+| `BACKEND_ENV` | backend | 컨테이너 런타임 환경변수 (`KEY=VALUE` 한 줄씩). 배포 때 backend VM의 `/opt/app/backend/.env`로 써진다 |
+| `FRONTEND_ENV` | frontend | 빌드 타임 환경변수 (`VITE_API_BASE_URL=https://api.kyungmincapston.shop` 등) |
+
+`BACKEND_ENV`에 들어가는 키:
+
+```
+SPRING_DATASOURCE_URL=jdbc:postgresql://10.10.1.210:5432/kyungmin
+SPRING_DATASOURCE_USERNAME=kyungmin
+SPRING_DATASOURCE_PASSWORD=...
+CORS_ALLOWED_ORIGINS=https://www.kyungmincapston.shop
+JAVA_TOOL_OPTIONS=-Xms256m -Xmx1g -XX:+UseSerialGC
+S3_ENDPOINT=http://10.10.1.210:9000
+S3_PATHSTYLEACCESS=true
+S3_BUCKET=kyungmin-backend-images
+S3_ACCESSKEY=...        # DB VM의 /opt/db/s3.json (kyungmin-backend 항목)
+S3_SECRETKEY=...
+LLM_API_KEY=...
+```
+
+Secret을 바꾼 뒤에는 워크플로를 다시 실행해야 반영된다.
+
+## 자주 쓰는 명령
+
+```powershell
+# 백엔드 로그 보기 (지금 활성 색상의 컨테이너)
+ssh pet-back "sudo docker ps --filter name=backend"
+ssh pet-back "sudo docker logs -f --tail 200 backend-green"   # 또는 backend-blue
+
+# 백엔드 재시작
+ssh pet-back "sudo docker restart backend-green"
+
+# 프론트 컨테이너 확인
+ssh pet-front "sudo docker ps --filter name=frontend"
+
+# 헬스체크
+curl https://api.kyungmincapston.shop/actuator/health
+
+# self-hosted 러너 상태 (GitHub org → Settings → Actions → Runners 에서도 확인 가능)
+ssh pet-ci "sudo systemctl status actions.runner.kyungmin-capston.kyungmin-ci --no-pager"
+
+# Cloudflare Tunnel 상태
+ssh pet-ci "sudo systemctl status cloudflared --no-pager"
+```
+
+## 주의사항
+
+- **이미지 파일**은 DB VM의 SeaweedFS(`kyungmin-backend-images` 버킷)에 저장된다. DB에는 경로(objectKey)만 있고, 프론트는 `/api/images/view?objectKey=...`로 백엔드를 거쳐 받는다.
+- **Docker MTU**: OpenStack 네트워크 MTU가 1442라서 CI·frontend·backend VM의 `/etc/docker/daemon.json`에 `{ "mtu": 1442 }`를 넣어 두었다. 새 VM을 만들면 똑같이 해야 컨테이너의 외부 HTTPS 요청(Gemini API 등)이 멈추지 않는다.
+- CI VM이 꺼지면 **사이트 전체와 배포가 같이 멈춘다** (Tunnel과 러너가 둘 다 CI VM에 있음).
+- 배포 키: CI VM의 `~/.ssh/deploy_ed25519`가 frontend/backend VM에 등록되어 있다. 러너는 이 키로 내부망 SSH를 한다.
+- 예전 AWS 인프라(EC2, ECR, S3, Terraform 상태)는 2026-11-27에 모두 삭제했다. `infra/` 폴더의 Terraform 설정은 더 이상 쓰지 않는다.
+
+---
+
+# 코딩 컨벤션
+
 ## 코드 구조 및 패키지 구성
 
 - **계층형 구조 사용:** Controller, Service, Repository 계층을 명확히 분리합니다.
