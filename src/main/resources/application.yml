@@ -30,6 +30,7 @@ springdoc:
 
 # 이미지 저장소 (AWS S3, infra/storage.tf). access-key/secret-key를 비워두면 로컬의 aws configure 자격증명을 사용.
 # 배포 환경에서는 S3_ACCESSKEY / S3_SECRETKEY / S3_BUCKET 환경변수로 덮어쓴다.
+# S3 호환 저장소(DB VM의 SeaweedFS)를 쓸 때는 S3_ENDPOINT=http://10.10.1.210:9000, S3_PATHSTYLEACCESS=true 를 함께 넣는다.
 s3:
   region: ap-northeast-2
   bucket: kyungmin-backend-images-020642895636
