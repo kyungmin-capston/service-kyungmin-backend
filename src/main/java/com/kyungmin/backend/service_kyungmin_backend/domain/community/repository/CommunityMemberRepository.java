@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.entity.CommunityMember;
@@ -14,7 +15,8 @@ public interface CommunityMemberRepository extends JpaRepository<CommunityMember
     // 커뮤니티 멤버 단건 조회
     CommunityMember findByCommunityIdAndUserId(Integer communityId, Integer userId);
 
-    // 커뮤니티 멤버 목록 조회
+    // 커뮤니티 멤버 목록 조회 (닉네임 표시를 위해 user를 함께 조회해 N+1을 막는다)
+    @EntityGraph(attributePaths = "user")
     Page<CommunityMember> findByCommunityId(Integer communityId, Pageable pageable);
 
     //유저 가입 여부
@@ -24,6 +26,7 @@ public interface CommunityMemberRepository extends JpaRepository<CommunityMember
     Page<CommunityMember> findByUserId(Integer userId, Pageable pageable);
 
     // 상태별 멤버 조회
+    @EntityGraph(attributePaths = "user")
     Page<CommunityMember> findByCommunityIdAndStatus(Integer communityId, MemberStatusEnum status, Pageable pageable);
 
     // 권한별 멤버 조회

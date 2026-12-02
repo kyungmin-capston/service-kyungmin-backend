@@ -11,5 +11,6 @@ public interface CommunityMemberMapper {
 
     @Mapping(target = "communityId", source = "community.id")
     @Mapping(target = "userId", source = "user.id")
+    @Mapping(target = "userNickname", source = "user.userNickname")
     CommunityMemberDTO toResponse(CommunityMember communityMember);
 }

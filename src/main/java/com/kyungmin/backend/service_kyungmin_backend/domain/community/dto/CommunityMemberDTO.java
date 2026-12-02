@@ -18,6 +18,7 @@ public class CommunityMemberDTO {
     private Integer id;
     private Integer communityId;
     private Integer userId;
+    private String userNickname;
     private MemberRankEnum rank;
     private MemberStatusEnum status;
     private LocalDateTime approvedAt;
