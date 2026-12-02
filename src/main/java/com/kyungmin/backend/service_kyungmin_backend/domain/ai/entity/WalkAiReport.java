@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPetWalk;
@@ -63,7 +64,7 @@ public class WalkAiReport {
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
-            createdAt = LocalDateTime.now();
+            createdAt = DateTimeConverter.now();
         }
     }
 }

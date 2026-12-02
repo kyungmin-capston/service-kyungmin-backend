@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity.UserPet;
@@ -42,11 +43,11 @@ public class ChatSession {
     @PrePersist 
     protected void onCreate() {
         if (this.createdAt == null)
-            this.createdAt = LocalDateTime.now();
+            this.createdAt = DateTimeConverter.now();
     }
 
     @PreUpdate
     protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = DateTimeConverter.now();
     }
 }

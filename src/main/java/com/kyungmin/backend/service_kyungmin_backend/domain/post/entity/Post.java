@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.category.entity.Category;
@@ -68,12 +69,12 @@ public class Post {
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
-            this.createdAt = LocalDateTime.now();
+            this.createdAt = DateTimeConverter.now();
         }
     }
     //게시글 수정 시 updatedAt 필드 업데이트
     public void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = DateTimeConverter.now();
     }
     // 게시글 조회수 증가 메서드
     public void increaseViewCount() {
@@ -81,7 +82,7 @@ public class Post {
     }
     // 게시글 삭제 메서드 (soft delete)
     public void onDelete() {
-        this.deletedAt = LocalDateTime.now();
+        this.deletedAt = DateTimeConverter.now();
     }
 }
 

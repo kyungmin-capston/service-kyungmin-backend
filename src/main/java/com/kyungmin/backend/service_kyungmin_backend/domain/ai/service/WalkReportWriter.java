@@ -1,6 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.service;
 
-import java.time.LocalDateTime;
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,7 +34,7 @@ public class WalkReportWriter {
         report.setLevel(level);
         report.setSource(source);
         report.setModel(model);
-        report.setCreatedAt(LocalDateTime.now());
+        report.setCreatedAt(DateTimeConverter.now());
         return reportRepository.saveAndFlush(report);
     }
 
@@ -57,7 +57,7 @@ public class WalkReportWriter {
     @Transactional
     public void markRetryAttempt(Integer walkId) {
         reportRepository.findByWalkId(walkId).ifPresent(report -> {
-            report.setCreatedAt(LocalDateTime.now());
+            report.setCreatedAt(DateTimeConverter.now());
             reportRepository.save(report);
         });
     }

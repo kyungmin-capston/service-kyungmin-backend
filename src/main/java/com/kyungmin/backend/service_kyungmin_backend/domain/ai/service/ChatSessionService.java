@@ -1,6 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.service;
 
-import java.time.LocalDateTime;
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -109,7 +109,7 @@ public class ChatSessionService {
     public void deleteSession(Integer sessionId, Integer userId) {
         ChatSession session = getMySession(sessionId, userId);
         // save를 호출하지 않아도 트랜잭션 종료 시 dirty checking으로 UPDATE가 실행됩니다.
-        session.setDeletedAt(LocalDateTime.now());
+        session.setDeletedAt(DateTimeConverter.now());
     }
 
     // 세션에 연결된 펫 정보를 프롬프트용 PetContext로 조회 (HealthChatService에서 사용)
@@ -175,7 +175,7 @@ public class ChatSessionService {
             session.setTitle(truncate(question.strip(), TITLE_LENGTH));
         }
         // 마지막 대화 시각 기록. save 없이도 트랜잭션 종료 시 dirty checking으로 UPDATE가 실행됩니다.
-        session.setUpdatedAt(LocalDateTime.now());
+        session.setUpdatedAt(DateTimeConverter.now());
 
         return new ChatResponseDTO(
                 chatMapper.toMessageResponse(userMessage),

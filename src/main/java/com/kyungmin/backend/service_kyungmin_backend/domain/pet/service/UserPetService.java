@@ -1,6 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.service;
 
-import java.time.LocalDateTime;
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -67,7 +67,7 @@ public class UserPetService {
         pet.setPetWeight(userPetUpdateDto.getPetWeight());
         pet.setPetBreed(userPetUpdateDto.getPetBreed());
         pet.setPetAllergy(userPetUpdateDto.getPetAllergy());
-        pet.setUpdatedAt(LocalDateTime.now());
+        pet.setUpdatedAt(DateTimeConverter.now());
 
         return userPetMapper.toResponse(pet);
     }
@@ -76,7 +76,7 @@ public class UserPetService {
     public void deletePet(Integer userPetId) {
         UserPet pet = userPetRepository.findById(userPetId)
                 .orElseThrow(() -> new IllegalArgumentException("UserPet not found"));
-        pet.setDeletedAt(LocalDateTime.now());
+        pet.setDeletedAt(DateTimeConverter.now());
     }
 
     // 내 반려동물 목록

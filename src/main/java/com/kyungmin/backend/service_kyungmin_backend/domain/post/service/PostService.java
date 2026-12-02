@@ -26,7 +26,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -247,7 +247,7 @@ public class PostService {
     }
     //3일간 인기 게시글 조회
     public List<PostLikeDescListDTO> getPopularPosts(int limit, int offset) {
-        LocalDateTime threeDaysAgo = LocalDateTime.now(ZoneOffset.UTC).minusDays(3);
+        LocalDateTime threeDaysAgo = DateTimeConverter.now().minusDays(3);
         int page = offset / limit;
         Pageable pageable = PageRequest.of(page, limit);
 

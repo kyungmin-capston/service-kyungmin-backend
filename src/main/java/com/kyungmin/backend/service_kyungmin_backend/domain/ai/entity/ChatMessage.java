@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.ai.enums.ChatCategoryEnum;
@@ -53,7 +54,7 @@ public class ChatMessage {
 	@PrePersist
 	protected void onCreate() {
 		if (createdAt == null) {
-			createdAt = LocalDateTime.now();
+			createdAt = DateTimeConverter.now();
 		}
 	}
 }

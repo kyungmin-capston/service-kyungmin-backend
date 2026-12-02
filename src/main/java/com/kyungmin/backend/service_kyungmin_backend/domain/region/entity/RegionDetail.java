@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.region.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
@@ -35,11 +36,11 @@ public class RegionDetail {
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
-            this.createdAt = LocalDateTime.now();
+            this.createdAt = DateTimeConverter.now();
         }
     }
     @PreUpdate
     protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = DateTimeConverter.now();
     }
 }

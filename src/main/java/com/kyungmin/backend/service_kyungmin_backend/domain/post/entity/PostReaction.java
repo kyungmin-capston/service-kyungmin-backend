@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.post.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.post.type.PostReactionType;
@@ -50,7 +51,7 @@ public class PostReaction {
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
-            this.createdAt = LocalDateTime.now();
+            this.createdAt = DateTimeConverter.now();
         }
     }
 }

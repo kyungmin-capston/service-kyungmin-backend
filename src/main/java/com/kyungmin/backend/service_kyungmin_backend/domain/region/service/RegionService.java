@@ -1,6 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.region.service;
 
-import java.time.LocalDateTime;
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -66,7 +66,7 @@ public class RegionService {
         Region region = regionRepository.findByIdAndDeletedAtIsNull(regionId)
                 .orElseThrow(() -> new RuntimeException("Region not found with id: " + regionId));
 
-        region.setDeletedAt(LocalDateTime.now());
+        region.setDeletedAt(DateTimeConverter.now());
         regionRepository.save(region);
     }
     //상세지역 삭제
@@ -74,7 +74,7 @@ public class RegionService {
         RegionDetail regionDetail = regionDetailRepository.findByIdAndDeletedAtIsNull(regionDetailId)
                 .orElseThrow(() -> new RuntimeException("Region Detail not found with id: " + regionDetailId));
 
-        regionDetail.setDeletedAt(LocalDateTime.now());
+        regionDetail.setDeletedAt(DateTimeConverter.now());
         regionDetailRepository.save(regionDetail);
     }
     //지역 전체 조회

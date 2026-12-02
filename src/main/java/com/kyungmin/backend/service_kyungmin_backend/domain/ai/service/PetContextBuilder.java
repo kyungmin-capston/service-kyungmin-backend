@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.service;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ public class PetContextBuilder {
 
     // 생일을 "N개월" / "N살"로 변환합니다. 미래 날짜처럼 잘못된 값이면 null(프롬프트에서 제외)입니다.
     private String toAgeText(LocalDate birth) {
-        Period period = Period.between(birth, LocalDate.now());
+        Period period = Period.between(birth, DateTimeConverter.today());
         if (period.isNegative()) return null;
         if (period.getYears() < 1) return period.getMonths() + "개월";
         return period.getYears() + "살";
