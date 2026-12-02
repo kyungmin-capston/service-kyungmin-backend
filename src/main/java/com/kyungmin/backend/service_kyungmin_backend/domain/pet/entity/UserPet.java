@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.pet.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -72,12 +73,12 @@ public class UserPet {
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
-            this.createdAt = LocalDateTime.now();
+            this.createdAt = DateTimeConverter.now();
         }
     }
 
     @PreUpdate
     protected void onUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = DateTimeConverter.now();
     }
 }

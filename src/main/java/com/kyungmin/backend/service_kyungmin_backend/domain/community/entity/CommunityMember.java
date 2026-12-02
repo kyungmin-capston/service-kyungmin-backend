@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.enums.MemberRankEnum;
@@ -58,18 +59,18 @@ public class CommunityMember {
 
     public void leave(){
         this.status = MemberStatusEnum.LEFT;
-        this.leftAt = LocalDateTime.now();
+        this.leftAt = DateTimeConverter.now();
     }
     public void approve(){
         this.status = MemberStatusEnum.APPROVED;
-        this.approvedAt = LocalDateTime.now();
+        this.approvedAt = DateTimeConverter.now();
     }
     public void reject(){
         this.status = MemberStatusEnum.REJECTED;
     }
     public void kick(){
         this.status = MemberStatusEnum.KICKED;
-        this.leftAt =LocalDateTime.now();
+        this.leftAt =DateTimeConverter.now();
     }
 }
 

@@ -1,10 +1,10 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.service;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityLikeRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityMemberRepository;
 import com.kyungmin.backend.service_kyungmin_backend.domain.community.repository.CommunityQueryRepository;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -127,7 +127,7 @@ public class CommunityService {
         // 커뮤니티 삭제
         public void deleteCommunity(Integer communityId) {
                 Community community = findActiveCommunity(communityId);
-                community.setDeletedAt(LocalDateTime.now());
+                community.setDeletedAt(DateTimeConverter.now());
                 communityRepository.save(community);
         }
 

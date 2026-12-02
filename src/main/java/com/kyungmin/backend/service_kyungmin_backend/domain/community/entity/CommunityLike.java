@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.entity;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.time.LocalDateTime;
 
 import com.kyungmin.backend.service_kyungmin_backend.domain.user.entity.User;
@@ -46,7 +47,7 @@ public class CommunityLike {
     @PrePersist
     protected void onCreate() {
         if (this.createdAt == null) {
-            this.createdAt = LocalDateTime.now();
+            this.createdAt = DateTimeConverter.now();
         }
     }
 }

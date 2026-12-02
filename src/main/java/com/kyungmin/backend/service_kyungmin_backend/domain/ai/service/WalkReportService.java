@@ -1,5 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.ai.service;
 
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -501,15 +502,15 @@ public class WalkReportService {
 	// AI 리포트는 재호출하지 않고, RULE 리포트만 마지막 생성/재시도 시각으로부터 24시간 후 재시도합니다.
 	private boolean shouldRetry(WalkAiReport report) {
 		return "RULE".equals(report.getSource())
-				&& (report.getCreatedAt() == null || !report.getCreatedAt().isAfter(LocalDateTime.now().minusHours(24)));
+				&& (report.getCreatedAt() == null || !report.getCreatedAt().isAfter(DateTimeConverter.now().minusHours(24)));
 	}
 
 	// 출생 정보가 유효할 때만 연·월 나이를 만들어 모델에 전달합니다.
 	private String ageText(LocalDate birthDate) {
-		if (birthDate == null || birthDate.isAfter(LocalDate.now())) {
+		if (birthDate == null || birthDate.isAfter(DateTimeConverter.today())) {
 			return null;
 		}
-		Period age = Period.between(birthDate, LocalDate.now());
+		Period age = Period.between(birthDate, DateTimeConverter.today());
 		if (age.getYears() == 0) {
 			return age.getMonths() + "개월";
 		}
@@ -517,10 +518,10 @@ public class WalkReportService {
 	}
 
 	private Integer ageYears(LocalDate birthDate) {
-		if (birthDate == null || birthDate.isAfter(LocalDate.now())) {
+		if (birthDate == null || birthDate.isAfter(DateTimeConverter.today())) {
 			return null;
 		}
-		return Period.between(birthDate, LocalDate.now()).getYears();
+		return Period.between(birthDate, DateTimeConverter.today()).getYears();
 	}
 
 	// 필수 응답 필드가 문자열이 아니거나 비어 있으면 모델 응답을 거부합니다.

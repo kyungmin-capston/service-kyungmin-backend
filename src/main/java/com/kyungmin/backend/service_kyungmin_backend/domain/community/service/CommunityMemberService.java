@@ -1,6 +1,6 @@
 package com.kyungmin.backend.service_kyungmin_backend.domain.community.service;
 
-import java.time.LocalDateTime;
+import com.kyungmin.backend.service_kyungmin_backend.common.util.DateTimeConverter;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -64,7 +64,7 @@ public class CommunityMemberService {
         if (existingMember != null
                 && existingMember.getStatus() == MemberStatusEnum.LEFT) {
             existingMember.setStatus(MemberStatusEnum.PENDING);
-            existingMember.setAppliedAt(LocalDateTime.now());
+            existingMember.setAppliedAt(DateTimeConverter.now());
             existingMember.setLeftAt(null);
             return communityMemberRepository.save(existingMember);
         }
@@ -75,7 +75,7 @@ public class CommunityMemberService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found")));
         communityMember.setRank(MemberRankEnum.MEMBER);
         communityMember.setStatus(MemberStatusEnum.PENDING);
-        communityMember.setAppliedAt(LocalDateTime.now());
+        communityMember.setAppliedAt(DateTimeConverter.now());
         return communityMemberRepository.save(communityMember);
     }
 
